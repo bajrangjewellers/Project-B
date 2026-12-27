@@ -58,6 +58,7 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
               <BrandLogo
                 size="sm"
                 useCustomLogo
+                decorative
                 className="h-8 sm:h-9 transition-transform group-hover:scale-105"
               />
             )}

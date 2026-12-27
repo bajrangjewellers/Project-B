@@ -5,7 +5,7 @@ import { Router } from 'express';
 import { createRateLimiter } from '../auth.js';
 import { config } from '../config.js';
 import { CATALOG, type ProductCategory } from '../data/catalog.js';
-import { getAllProducts, getProductImage, insertEnquiry, isDbConnected } from '../db.js';
+import { getAllProducts, getProductImage, insertEnquiry } from '../db.js';
 import { computeGoldEstimate, validateCalculatorInput } from '../services/calculator.js';
 import { getPublicRatesSnapshot } from '../services/rates.js';
 import { getShopStatus } from '../services/shopStatus.js';
@@ -35,8 +35,6 @@ publicRouter.get('/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'bajrang-jewellers-api',
-    dbConnected: isDbConnected(),
-    ibjaConfigured: config.ibja.configured,
     timestamp: new Date().toISOString(),
   });
 });
@@ -272,7 +270,7 @@ publicRouter.post('/calculate', async (req, res) => {
       error: 'calculation_failed',
       message: {
         en: 'Could not calculate the estimate right now. Please ask us on WhatsApp.',
-        hi: 'अभी अनुमान की गणना नहीं हो सकी। कृपया WhatsApp पर पूछें।',
+        hi: 'अभी अनुमान की गणना नहीं हो सकी। कृपया व्हाट्सऐप पर पूछें।',
       },
     });
   }

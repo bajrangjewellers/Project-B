@@ -7,6 +7,7 @@ import {
   buildTelUrl,
   buildWhatsAppUrl,
   DEFAULT_SHOP_DETAILS,
+  localizeShopValue,
 } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { ShopInfo } from '../types';
@@ -16,14 +17,25 @@ interface LocationMapBandProps {
 }
 
 export function LocationMapBand({ shop }: LocationMapBandProps) {
-  const { t } = useLanguage();
-  const address = shop?.address ?? DEFAULT_SHOP_DETAILS.address;
-  const hours = shop?.hoursText ?? DEFAULT_SHOP_DETAILS.hoursText;
+  const { lang, t } = useLanguage();
+  const rawAddress = shop?.address ?? DEFAULT_SHOP_DETAILS.address;
+  const address = localizeShopValue(
+    shop?.address,
+    DEFAULT_SHOP_DETAILS.address,
+    t.shopDetails.address,
+    lang,
+  );
+  const hours = localizeShopValue(
+    shop?.hoursText,
+    DEFAULT_SHOP_DETAILS.hoursText,
+    t.shopDetails.hours,
+    lang,
+  );
   const phone = shop?.phone ?? DEFAULT_SHOP_DETAILS.phone;
   const whatsappNumber = shop?.whatsappNumber ?? DEFAULT_SHOP_DETAILS.whatsappNumber;
-  const mapUrl = buildMapSearchUrl(address, shop?.mapUrl ?? DEFAULT_SHOP_DETAILS.mapUrl);
+  const mapUrl = buildMapSearchUrl(rawAddress, shop?.mapUrl ?? DEFAULT_SHOP_DETAILS.mapUrl);
   const embedUrl = buildMapEmbedUrl(
-    address,
+    rawAddress,
     shop?.mapEmbedUrl,
     shop?.lat ?? DEFAULT_SHOP_DETAILS.lat,
     shop?.lng ?? DEFAULT_SHOP_DETAILS.lng,

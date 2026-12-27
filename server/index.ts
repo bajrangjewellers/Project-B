@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { verifySameOrigin } from './auth.js';
+import { isLoopbackHostname, parseValidatedHost, verifySameOrigin } from './auth.js';
 import { config } from './config.js';
 import { closeDatabase, initDatabase } from './db.js';
 import { publicRouter } from './routes/public.js';
@@ -30,19 +30,9 @@ const CSP_HEADER = [
 
 function resolvePublicOrigin(req: express.Request): string {
   if (config.siteUrl) return config.siteUrl;
-  const protoHeader = req.headers['x-forwarded-proto'];
-  const rawProto =
-    typeof protoHeader === 'string'
-      ? protoHeader.split(',')[0].trim().toLowerCase()
-      : (req.protocol || 'https').toLowerCase();
-  const proto = rawProto === 'http' ? 'http' : 'https';
-  const hostHeader = req.headers['x-forwarded-host'];
-  const rawHost = (
-    typeof hostHeader === 'string'
-      ? hostHeader.split(',')[0].trim()
-      : req.get('host') || 'localhost'
-  ).toLowerCase();
-  const safeHost = /^[a-z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : `localhost:${config.port}`;
+  const proto = req.protocol === 'http' ? 'http' : 'https';
+  const hostInfo = parseValidatedHost(req.get('host'));
+  const safeHost = hostInfo ? hostInfo.host : `localhost:${config.port}`;
   return `${proto}://${safeHost}`;
 }
 
@@ -57,18 +47,23 @@ function escapeXml(val: string): string {
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+app.set('trust proxy', config.trustProxy);
 
 // Enforce HTTPS behind proxy in production (skip local loopback and health checks)
 app.use((req, res, next) => {
-  if (config.isProduction && req.path !== '/api/health') {
-    const protoHeader = req.headers['x-forwarded-proto'];
-    const proto = typeof protoHeader === 'string' ? protoHeader.split(',')[0].trim() : '';
-    const host = (req.get('host') ?? '').toLowerCase();
-    const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
-    if (proto === 'http' && !isLocal) {
-      res.redirect(301, `https://${req.get('host')}${req.originalUrl}`);
-      return;
+  if (config.isProduction && req.path !== '/api/health' && req.protocol === 'http') {
+    const hostInfo = parseValidatedHost(req.get('host'));
+    const isLocal = hostInfo ? isLoopbackHostname(hostInfo.hostname) : false;
+    if (!isLocal) {
+      const safePath = req.originalUrl.startsWith('/') ? req.originalUrl : `/${req.originalUrl}`;
+      if (config.siteUrl) {
+        res.redirect(301, `${config.siteUrl}${safePath}`);
+        return;
+      }
+      if (hostInfo) {
+        res.redirect(301, `https://${hostInfo.host}${safePath}`);
+        return;
+      }
     }
   }
   next();
@@ -81,9 +76,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
-  const protoHeader = req.headers['x-forwarded-proto'];
-  const isHttps =
-    req.secure || (typeof protoHeader === 'string' && protoHeader.split(',')[0].trim() === 'https');
+  const isHttps = req.secure || req.protocol === 'https';
   if (config.isProduction && isHttps) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
@@ -103,7 +96,10 @@ app.get('/robots.txt', (req, res) => {
     '',
   ];
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.setHeader(
+    'Cache-Control',
+    config.isProduction && !config.siteUrl ? 'private, no-cache' : 'public, max-age=3600',
+  );
   res.send(lines.join('\n'));
 });
 
@@ -128,7 +124,10 @@ app.get('/sitemap.xml', (req, res) => {
     '',
   ].join('\n');
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.setHeader(
+    'Cache-Control',
+    config.isProduction && !config.siteUrl ? 'private, no-cache' : 'public, max-age=3600',
+  );
   res.send(xml);
 });
 
@@ -137,21 +136,14 @@ app.use('/api/admin', verifySameOrigin);
 app.use('/api/enquiries', verifySameOrigin);
 app.use('/api/calculate', verifySameOrigin);
 
-// Allow larger JSON solely for admin product photo uploads (validated to <= 2MB decoded)
-app.use('/api/admin/products', express.json({ limit: '4mb' }));
-app.use(express.json({ limit: '64kb' }));
-
-// Clean error response for malformed or oversized JSON payloads
-app.use((err: { type?: string; status?: number }, _req: express.Request, res: express.Response, next: express.NextFunction) => {
-  if (err?.type === 'entity.too.large') {
-    res.status(413).json({ error: 'payload_too_large', message: 'Request payload is too large.' });
+// Skip global 64kb JSON parser on /api/admin/products so adminRouter enforces requireAdmin before 4mb parsing
+const smallJsonParser = express.json({ limit: '64kb' });
+app.use((req, res, next) => {
+  if (req.path === '/api/admin/products' || req.path.startsWith('/api/admin/products/')) {
+    next();
     return;
   }
-  if (err instanceof SyntaxError && err.status === 400) {
-    res.status(400).json({ error: 'invalid_json', message: 'Malformed JSON body.' });
-    return;
-  }
-  next(err);
+  smallJsonParser(req, res, next);
 });
 
 // API routes
@@ -181,7 +173,11 @@ if (fs.existsSync(distDir)) {
 
   // SPA fallback: ensures opening, refreshing, or HEAD-checking routes never 404s
   app.use((req, res, next) => {
-    if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/')) {
+    if (
+      (req.method !== 'GET' && req.method !== 'HEAD') ||
+      req.path === '/api' ||
+      req.path.startsWith('/api/')
+    ) {
       next();
       return;
     }
@@ -195,16 +191,44 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'not_found' });
 });
 
+// Final error middleware (JSON body errors + generic 500 fallback without stack traces)
+app.use(
+  (
+    err: { type?: string; status?: number },
+    _req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction,
+  ) => {
+    if (err?.type === 'entity.too.large') {
+      res.status(413).json({ error: 'payload_too_large', message: 'Request payload is too large.' });
+      return;
+    }
+    if (err instanceof SyntaxError && err.status === 400) {
+      res.status(400).json({ error: 'invalid_json', message: 'Malformed JSON body.' });
+      return;
+    }
+    console.error('[SERVER] Unhandled route error:', err instanceof Error ? err.message : err);
+    if (res.headersSent) return;
+    res.status(500).json({ error: 'internal_error' });
+  },
+);
+
 async function start(): Promise<void> {
   await initDatabase();
 
   // When official IBJA_API_KEY is unset, keep live gold/silver spot rates warm in background
   if (!config.ibja.configured && config.spot.enabled) {
-    void refreshLiveSpotRates('startup').then((res) => {
-      console.log(`[SPOT] startup status=${res.status} — ${res.message}`);
-    });
+    void refreshLiveSpotRates('startup')
+      .then((res) => {
+        console.log(`[SPOT] startup status=${res.status} — ${res.message}`);
+      })
+      .catch((err) => {
+        console.error('[SPOT] startup refresh failed:', err instanceof Error ? err.message : err);
+      });
     const timer = setInterval(() => {
-      void refreshLiveSpotRates('auto-refresh');
+      void refreshLiveSpotRates('auto-refresh').catch((err) => {
+        console.error('[SPOT] auto-refresh failed:', err instanceof Error ? err.message : err);
+      });
     }, config.spot.cacheTtlMs);
     timer.unref();
   }

@@ -23,11 +23,11 @@ export interface RatesSnapshot {
   gold20kPerGram: number | null;
   gold18kPerGram: number | null;
   silverPerGram: number | null;
-  gold24kBasePerGram: number | null;
-  gold22kBasePerGram: number | null;
-  gold20kBasePerGram: number | null;
-  gold18kBasePerGram: number | null;
-  silverBasePerGram: number | null;
+  gold24kBasePerGram?: number | null;
+  gold22kBasePerGram?: number | null;
+  gold20kBasePerGram?: number | null;
+  gold18kBasePerGram?: number | null;
+  silverBasePerGram?: number | null;
   source: 'SAMPLE' | 'IBJA' | 'LIVE_SPOT' | 'MANUAL' | 'UNAVAILABLE';
   isSample: boolean;
   isLiveSpot?: boolean;
@@ -35,7 +35,7 @@ export interface RatesSnapshot {
   isOld: boolean;
   isOverDayOldOnTradingDay: boolean;
   lastFetchFailed: boolean;
-  lastFetchMessage: string | null;
+  lastFetchMessage?: string | null;
   rateDate: string | null;
   sessionLabel: string | null;
   lastUpdated: string | null;
@@ -44,7 +44,7 @@ export interface RatesSnapshot {
   providerDetail?: string | null;
   manualNote: string | null;
   tradingDayToday: boolean;
-  ibjaConfigured: boolean;
+  ibjaConfigured?: boolean;
 }
 
 export interface ShopInfo {

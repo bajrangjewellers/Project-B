@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { DEFAULT_SHOP_DETAILS } from '../lib/format';
+import { buildMapSearchUrl, DEFAULT_SHOP_DETAILS } from '../lib/format';
 import type { ShopInfo } from '../types';
 
 interface LocalBusinessSchemaProps {
@@ -12,8 +12,9 @@ interface LocalBusinessSchemaProps {
 export function LocalBusinessSchema({ shop }: LocalBusinessSchemaProps) {
   useEffect(() => {
     const name = shop?.name ?? DEFAULT_SHOP_DETAILS.name;
+    const address = shop?.address ?? DEFAULT_SHOP_DETAILS.address;
     const phone = shop?.phone ?? DEFAULT_SHOP_DETAILS.phone;
-    const mapUrl = shop?.mapUrl ?? DEFAULT_SHOP_DETAILS.mapUrl;
+    const mapUrl = buildMapSearchUrl(address, shop?.mapUrl ?? DEFAULT_SHOP_DETAILS.mapUrl);
     const lat = typeof shop?.lat === 'number' ? shop.lat : DEFAULT_SHOP_DETAILS.lat;
     const lng = typeof shop?.lng === 'number' ? shop.lng : DEFAULT_SHOP_DETAILS.lng;
     const opens = shop?.status?.openTime ?? '09:00';

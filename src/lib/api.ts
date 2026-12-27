@@ -71,9 +71,9 @@ export const api = {
     fetchJson<{
       authenticated: boolean;
       passwordConfigured: boolean;
-      dbConnected: boolean;
-      ibjaConfigured: boolean;
-      ibjaEnv: string;
+      dbConnected?: boolean;
+      ibjaConfigured?: boolean;
+      ibjaEnv?: string;
     }>('/api/admin/status'),
   adminLogin: (password: string) =>
     fetchJson<{ ok: boolean; authenticated: boolean }>('/api/admin/login', {

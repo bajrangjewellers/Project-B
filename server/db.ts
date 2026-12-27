@@ -98,7 +98,8 @@ export async function initDatabase(): Promise<void> {
       ssl: config.db.ssl ? { rejectUnauthorized: true } : undefined,
       waitForConnections: true,
       connectionLimit: 6,
-      queueLimit: 0,
+      connectTimeout: 8000,
+      queueLimit: 50,
       timezone: '+00:00',
       charset: 'utf8mb4',
     });
@@ -238,9 +239,16 @@ export async function initDatabase(): Promise<void> {
     dbAvailable = true;
     console.log('[DB] Connected to MySQL and verified schema.');
   } catch (err) {
-    console.error('[DB] MySQL connection failed — falling back to in-memory store:', (err as Error).message);
+    if (pool) {
+      await pool.end().catch(() => {});
+    }
     dbAvailable = false;
     pool = null;
+    if (config.isProduction && config.db.configured) {
+      console.error('[DB] MySQL connection failed in production:', (err as Error).message);
+      throw err;
+    }
+    console.error('[DB] MySQL connection failed — falling back to in-memory store:', (err as Error).message);
   }
 }
 
@@ -578,7 +586,11 @@ export function parseUploadedImageDataUrl(dataUrl: string): ParsedImageUpload | 
     buffer[0] === 0x89 &&
     buffer[1] === 0x50 &&
     buffer[2] === 0x4e &&
-    buffer[3] === 0x47;
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a;
   const isWebp =
     buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
     buffer.subarray(8, 12).toString('ascii') === 'WEBP';
@@ -766,9 +778,18 @@ export async function updateProduct(
     const existing = existingRows[0];
     if (!existing) return null;
 
+    const existingImageUrl = String(existing.image_url);
+    const ownImagePrefix = `/api/products/${encodeURIComponent(id)}/image`;
+    const replacingWithDifferentUrl =
+      !imageUpload &&
+      Boolean(input.image) &&
+      input.image !== existingImageUrl &&
+      input.image !== ownImagePrefix &&
+      !input.image!.startsWith(`${ownImagePrefix}?`);
+
     const imageUrl = imageUpload
       ? `/api/products/${encodeURIComponent(id)}/image?v=${Date.now()}`
-      : input.image || String(existing.image_url);
+      : input.image || existingImageUrl;
 
     if (imageUpload) {
       await pool.query(
@@ -787,6 +808,29 @@ export async function updateProduct(
           imageUrl,
           imageUpload.buffer,
           imageUpload.mime,
+          input.featured ? 1 : 0,
+          input.description.en,
+          input.description.hi,
+          input.finish.en,
+          input.finish.hi,
+          id,
+        ],
+      );
+    } else if (replacingWithDifferentUrl) {
+      await pool.query(
+        `UPDATE products
+         SET code = ?, category = ?, name_en = ?, name_hi = ?, purity = ?, approx_weight_grams = ?,
+             image_url = ?, image_data = NULL, image_mime = NULL, featured = ?,
+             description_en = ?, description_hi = ?, finish_en = ?, finish_hi = ?
+         WHERE id = ?`,
+        [
+          input.code,
+          input.category,
+          input.name.en,
+          input.name.hi || input.name.en,
+          input.purity,
+          input.approxWeightGrams,
+          imageUrl,
           input.featured ? 1 : 0,
           input.description.en,
           input.description.hi,
@@ -837,10 +881,21 @@ export async function updateProduct(
   const idx = memoryProducts.findIndex((p) => p.id === id);
   if (idx === -1) return null;
   const existing = memoryProducts[idx];
+  const ownImagePrefix = `/api/products/${encodeURIComponent(id)}/image`;
+  const replacingWithDifferentUrl =
+    !imageUpload &&
+    Boolean(input.image) &&
+    input.image !== existing.image &&
+    input.image !== ownImagePrefix &&
+    !input.image!.startsWith(`${ownImagePrefix}?`);
   const imageUrl = imageUpload
     ? `/api/products/${encodeURIComponent(id)}/image?v=${Date.now()}`
     : input.image || existing.image;
-  if (imageUpload) memoryImages.set(id, imageUpload);
+  if (imageUpload) {
+    memoryImages.set(id, imageUpload);
+  } else if (replacingWithDifferentUrl) {
+    memoryImages.delete(id);
+  }
   const updated: ProductItem = {
     id,
     code: input.code,

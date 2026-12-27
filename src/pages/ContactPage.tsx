@@ -21,6 +21,7 @@ import {
   cleanPhoneDigits,
   DEFAULT_SHOP_DETAILS,
   formatINR,
+  localizeShopValue,
 } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { RatesSnapshot, ShopInfo } from '../types';
@@ -54,10 +55,21 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
 
   const whatsappNumber = shop?.whatsappNumber ?? DEFAULT_SHOP_DETAILS.whatsappNumber;
   const phone = shop?.phone ?? DEFAULT_SHOP_DETAILS.phone;
-  const address = shop?.address ?? DEFAULT_SHOP_DETAILS.address;
-  const hours = shop?.hoursText ?? DEFAULT_SHOP_DETAILS.hoursText;
+  const rawAddress = shop?.address ?? DEFAULT_SHOP_DETAILS.address;
+  const address = localizeShopValue(
+    shop?.address,
+    DEFAULT_SHOP_DETAILS.address,
+    t.shopDetails.address,
+    lang,
+  );
+  const hours = localizeShopValue(
+    shop?.hoursText,
+    DEFAULT_SHOP_DETAILS.hoursText,
+    t.shopDetails.hours,
+    lang,
+  );
   const hasPhone = cleanPhoneDigits(phone).length > 0;
-  const mapUrl = buildMapSearchUrl(address, shop?.mapUrl ?? DEFAULT_SHOP_DETAILS.mapUrl);
+  const mapUrl = buildMapSearchUrl(rawAddress, shop?.mapUrl ?? DEFAULT_SHOP_DETAILS.mapUrl);
   const isOpen = Boolean(shop?.status.isOpen);
   const istTime = shop?.status.istTime ?? '';
 
@@ -397,6 +409,7 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
                       <button
                         key={reply}
                         type="button"
+                        aria-pressed={quickReplyIndex === idx}
                         onClick={() => {
                           setQuickReplyIndex(idx);
                           setEnquiry(reply);

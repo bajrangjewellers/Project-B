@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Phone } from 'lucide-react';
 import { GlassCard } from '../components/GlassCard';
 import { PageMeta } from '../components/PageMeta';
-import { buildTelUrl, DEFAULT_SHOP_DETAILS } from '../lib/format';
+import { buildTelUrl, DEFAULT_SHOP_DETAILS, localizeShopValue } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { ShopInfo } from '../types';
 
@@ -11,9 +11,14 @@ interface PrivacyPageProps {
 }
 
 export function PrivacyPage({ shop }: PrivacyPageProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const phone = shop?.phone ?? DEFAULT_SHOP_DETAILS.phone;
-  const address = shop?.address ?? DEFAULT_SHOP_DETAILS.address;
+  const address = localizeShopValue(
+    shop?.address,
+    DEFAULT_SHOP_DETAILS.address,
+    t.shopDetails.address,
+    lang,
+  );
 
   return (
     <>

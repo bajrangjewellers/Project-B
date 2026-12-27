@@ -59,12 +59,25 @@ export function formatIstDateForIbja(date: Date): string {
 
 /**
  * Converts dd/MM/yyyy (IBJA RateDate) to YYYY-MM-DD for MySQL DATE.
+ * Rejects impossible calendar dates such as 32/13/2026 or 31/02/2026.
  */
 export function ibjaDateToIso(ddMmYyyy: string): string | null {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(ddMmYyyy.trim());
   if (!match) return null;
-  const [, dd, mm, yyyy] = match;
-  return `${yyyy}-${mm}-${dd}`;
+  const [, ddStr, mmStr, yyyyStr] = match;
+  const dd = Number(ddStr);
+  const mm = Number(mmStr);
+  const yyyy = Number(yyyyStr);
+  if (yyyy < 2000 || yyyy > 2100 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+  const date = new Date(Date.UTC(yyyy, mm - 1, dd));
+  if (
+    date.getUTCFullYear() !== yyyy ||
+    date.getUTCMonth() !== mm - 1 ||
+    date.getUTCDate() !== dd
+  ) {
+    return null;
+  }
+  return `${yyyyStr}-${mmStr}-${ddStr}`;
 }
 
 /**
@@ -76,11 +89,53 @@ function normalizeSession(rateTime: unknown): 'AM' | 'PM' {
   return 'AM';
 }
 
-function parseNumber(value: unknown): number | null {
+const MAX_GOLD_PER_10G = 1000000;
+const MAX_SILVER_PER_KG = 2000000;
+const MAX_IBJA_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+function parseNumber(value: unknown, max: number): number | null {
   if (value === null || value === undefined || value === '') return null;
   const cleaned = String(value).replace(/,/g, '').trim();
   const n = Number(cleaned);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  return Number.isFinite(n) && n > 0 && n <= max ? n : null;
+}
+
+function scrubApiKey(message: string): string {
+  if (!config.ibja.apiKey) return message;
+  return message.split(config.ibja.apiKey).join('[REDACTED]');
+}
+
+async function readJsonWithByteLimit(res: Response, maxBytes: number): Promise<unknown> {
+  const contentLength = res.headers.get('content-length');
+  if (contentLength) {
+    const declared = Number(contentLength);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new Error(`IBJA response exceeded ${maxBytes} bytes`);
+    }
+  }
+  if (!res.body) {
+    const text = await res.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new Error('IBJA response exceeded 2 MB limit');
+    }
+    return JSON.parse(text) as unknown;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new Error('IBJA response exceeded 2 MB limit');
+    }
+    chunks.push(value);
+  }
+  const merged = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
+  return JSON.parse(merged.toString('utf8')) as unknown;
 }
 
 export function round2(n: number): number {
@@ -103,10 +158,11 @@ export async function fetchIbjaRatesForDate(targetDate?: Date): Promise<IbjaFetc
   }
 
   // Per official IBJA docs: UAT API serves data from 4 days before current date
-  const baseDate = targetDate ? new Date(targetDate.getTime()) : new Date();
-  if (config.ibja.env === 'uat' && !targetDate) {
-    baseDate.setDate(baseDate.getDate() - 4);
-  }
+  const baseDate = targetDate
+    ? new Date(targetDate.getTime())
+    : config.ibja.env === 'uat'
+      ? new Date(Date.now() - 4 * 86400_000)
+      : new Date();
   const dateParam = formatIstDateForIbja(baseDate);
 
   const url = new URL(getEndpointBase());
@@ -121,6 +177,7 @@ export async function fetchIbjaRatesForDate(targetDate?: Date): Promise<IbjaFetc
     const res = await fetch(url.toString(), {
       method: 'GET',
       headers: { Accept: 'application/json' },
+      redirect: 'manual',
       signal: controller.signal,
     });
 
@@ -135,7 +192,7 @@ export async function fetchIbjaRatesForDate(targetDate?: Date): Promise<IbjaFetc
       };
     }
 
-    const body = (await res.json()) as unknown;
+    const body = await readJsonWithByteLimit(res, MAX_IBJA_RESPONSE_BYTES);
     if (!Array.isArray(body) || body.length === 0) {
       return {
         ok: false,
@@ -153,7 +210,7 @@ export async function fetchIbjaRatesForDate(targetDate?: Date): Promise<IbjaFetc
     const first = body[0] as Record<string, unknown>;
     if (first && typeof first.message === 'string' && !('GoldRate' in first)) {
       const statusStr = String(first.status ?? '').toLowerCase();
-      const msg = first.message.trim();
+      const msg = scrubApiKey(first.message.trim());
       if (statusStr === 'invalid' || msg.toLowerCase().includes('hit limit')) {
         return {
           ok: false,
@@ -177,14 +234,14 @@ export async function fetchIbjaRatesForDate(targetDate?: Date): Promise<IbjaFetc
       if (!item || typeof item !== 'object') continue;
       const obj = item as Record<string, unknown>;
       const purity = String(obj.Purity ?? '').trim();
-      const goldPer10g = parseNumber(obj.GoldRate);
+      const goldPer10g = parseNumber(obj.GoldRate, MAX_GOLD_PER_10G);
       const rateDateIso = ibjaDateToIso(String(obj.RateDate ?? ''));
 
       if (!purity || !goldPer10g || !rateDateIso) continue;
       // Keep documented purities we care about (and preserve all 5 if returned)
       if (!['999', '995', '916', '750', '585'].includes(purity)) continue;
 
-      const silverPerKg = parseNumber(obj.SilverRate);
+      const silverPerKg = parseNumber(obj.SilverRate, MAX_SILVER_PER_KG);
       records.push({
         rateDateIso,
         sessionLabel: normalizeSession(obj.RateTime),
@@ -215,7 +272,7 @@ export async function fetchIbjaRatesForDate(targetDate?: Date): Promise<IbjaFetc
       records,
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = scrubApiKey(err instanceof Error ? err.message : String(err));
     return {
       ok: false,
       status: 'error',

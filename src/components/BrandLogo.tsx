@@ -1,13 +1,19 @@
 interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg';
   useCustomLogo?: boolean;
+  decorative?: boolean;
   className?: string;
 }
 
 /**
  * Renders /brand/logo.png when enabled, falling back to the inline SVG mark.
  */
-export function BrandLogo({ size = 'md', useCustomLogo = false, className = '' }: BrandLogoProps) {
+export function BrandLogo({
+  size = 'md',
+  useCustomLogo = false,
+  decorative = false,
+  className = '',
+}: BrandLogoProps) {
   const dims =
     size === 'sm' ? 'h-8 w-auto' : size === 'lg' ? 'h-12 w-auto' : 'h-10 w-auto';
 
@@ -17,7 +23,8 @@ export function BrandLogo({ size = 'md', useCustomLogo = false, className = '' }
         <source srcSet="/brand/logo.webp" type="image/webp" />
         <img
           src="/brand/logo.png"
-          alt="Bajrang Jewellers"
+          alt={decorative ? '' : 'Bajrang Jewellers'}
+          aria-hidden={decorative || undefined}
           width={393}
           height={512}
           decoding="async"
@@ -30,7 +37,8 @@ export function BrandLogo({ size = 'md', useCustomLogo = false, className = '' }
   return (
     <img
       src="/brand/logo-mark.svg"
-      alt="Bajrang Jewellers"
+      alt={decorative ? '' : 'Bajrang Jewellers'}
+      aria-hidden={decorative || undefined}
       width={64}
       height={64}
       decoding="async"

@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { LocationMapBand } from './LocationMapBand';
-import { buildTelUrl, DEFAULT_SHOP_DETAILS } from '../lib/format';
+import { buildTelUrl, DEFAULT_SHOP_DETAILS, localizeShopValue } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { RatesSnapshot, ShopInfo } from '../types';
 
@@ -12,11 +12,21 @@ interface FooterProps {
 }
 
 export function Footer({ shop, rates }: FooterProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { pathname } = useLocation();
   const showMap = !pathname.startsWith('/admin');
-  const address = shop?.address ?? DEFAULT_SHOP_DETAILS.address;
-  const hours = shop?.hoursText ?? DEFAULT_SHOP_DETAILS.hoursText;
+  const address = localizeShopValue(
+    shop?.address,
+    DEFAULT_SHOP_DETAILS.address,
+    t.shopDetails.address,
+    lang,
+  );
+  const hours = localizeShopValue(
+    shop?.hoursText,
+    DEFAULT_SHOP_DETAILS.hoursText,
+    t.shopDetails.hours,
+    lang,
+  );
   const phone = shop?.phone ?? DEFAULT_SHOP_DETAILS.phone;
 
   return (
@@ -30,7 +40,7 @@ export function Footer({ shop, rates }: FooterProps) {
       <div className="border-t border-[#D6B876]/14">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 pb-24 text-center text-[11px] text-[#CBB6AB]/80 sm:flex-row sm:px-6 sm:pb-6 sm:pr-20 sm:text-left lg:px-8 lg:pr-24">
           <div className="flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-2.5">
-            {shop?.hasCustomLogo !== false && <BrandLogo size="sm" useCustomLogo />}
+            {shop?.hasCustomLogo !== false && <BrandLogo size="sm" useCustomLogo decorative />}
             <span className="max-w-sm">
               {t.brandName}, {address}
             </span>

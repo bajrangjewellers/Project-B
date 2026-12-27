@@ -106,6 +106,7 @@ function FloatingWhatsApp({ shop }: { shop: ShopInfo | null }) {
 }
 
 export function App() {
+  const { t } = useLanguage();
   const [rates, setRates] = useState<RatesSnapshot | null>(null);
   const [ratesLoading, setRatesLoading] = useState(true);
   const [products, setProducts] = useState<ProductItem[]>([]);
@@ -158,7 +159,7 @@ export function App() {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-[#DFC17F] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#1C0808]"
       >
-        Skip to content
+        {t.nav.skipToContent}
       </a>
       <div className="flex min-h-screen flex-col">
         <Navbar rates={rates} ratesLoading={ratesLoading} hasCustomLogo={shop?.hasCustomLogo !== false} />

@@ -38,12 +38,26 @@ const isSessionSecretWeak =
 const rawAdminPass = process.env.ADMIN_PASSWORD ?? '';
 const isAdminConfigured =
   rawAdminPass.trim().length > 0 && rawAdminPass !== 'change_me_to_a_strong_password';
+const rawCronSecret = (process.env.CRON_SECRET ?? '').trim();
+const isCronConfigured =
+  rawCronSecret.length >= 24 && rawCronSecret !== 'replace_with_random_cron_secret';
+
+function parseTrustProxy(raw: string | undefined): boolean | number {
+  const trimmed = (raw ?? '').trim().toLowerCase();
+  if (trimmed === 'true') return true;
+  if (trimmed === 'false') return false;
+  if (/^\d+$/.test(trimmed)) return Number.parseInt(trimmed, 10);
+  return 1;
+}
 
 if (isProduction && isSessionSecretWeak) {
-  console.warn('[SECURITY] SESSION_SECRET is unset or shorter than 32 chars; using ephemeral secret.');
+  console.warn('[SECURITY] SESSION_SECRET is unset or shorter than 32 chars; admin login disabled.');
 }
 if (isProduction && isAdminConfigured && rawAdminPass.length < 10) {
   console.warn('[SECURITY] ADMIN_PASSWORD is shorter than 10 characters; consider strengthening it.');
+}
+if (isProduction && rawCronSecret.length > 0 && !isCronConfigured) {
+  console.warn('[SECURITY] CRON_SECRET is weak or shorter than 24 chars; HTTP cron endpoint disabled.');
 }
 
 const parsedLat = Number(process.env.SHOP_LAT ?? '27.727904');
@@ -53,6 +67,7 @@ export const config = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   isProduction,
   port: Number.parseInt(process.env.PORT ?? '3000', 10) || 3000,
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   siteUrl: sanitizeSiteUrl(process.env.SITE_URL),
 
   shop: {
@@ -108,11 +123,13 @@ export const config = {
   admin: {
     password: rawAdminPass,
     configured: isAdminConfigured,
+    sessionSecretConfigured: !isSessionSecretWeak && rawSessionSecret.length >= 32,
     sessionSecret:
       !isSessionSecretWeak && rawSessionSecret
         ? rawSessionSecret
         : crypto.randomBytes(32).toString('hex'),
   },
 
-  cronSecret: (process.env.CRON_SECRET ?? '').trim(),
+  cronSecret: rawCronSecret,
+  cronConfigured: isCronConfigured,
 };

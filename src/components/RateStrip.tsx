@@ -50,13 +50,13 @@ export function RateStrip({ rates, loading }: RateStripProps) {
 
   return (
     <div
-      className="mx-auto flex max-w-fit items-center justify-start gap-1 sm:gap-1.5 lg:gap-2 overflow-x-auto no-scrollbar rounded-full border border-[#D6B876]/18 bg-[#1E0809]/92 px-2 py-1 lg:px-2.5 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.34)]"
+      className="mx-auto flex max-w-fit items-center justify-start gap-1 lg:gap-2 overflow-x-auto no-scrollbar rounded-full border border-[#D6B876]/18 bg-[#1E0809]/92 px-1.5 py-1 lg:px-2.5 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.34)]"
       aria-label={t.rates.ratesTitle}
       title={tooltip}
     >
       {rates && (
         <span
-          className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${badgeTone}`}
+          className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-1.5 lg:px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${badgeTone}`}
         >
           {rates.isOld ? (
             <AlertTriangle className="h-2.5 w-2.5" />
@@ -76,19 +76,19 @@ export function RateStrip({ rates, loading }: RateStripProps) {
       {items.map((item) => (
         <div
           key={item.key}
-          className="glass-rate-pill shrink-0 flex items-center gap-1 rounded-full px-2 lg:px-2.5 py-0.5 text-[10.5px] lg:text-[11px] whitespace-nowrap"
+          className="glass-rate-pill shrink-0 flex items-center gap-0.5 lg:gap-1 rounded-full px-1.5 lg:px-2.5 py-0.5 text-[10px] lg:text-[11px] whitespace-nowrap"
         >
-          <span className={`h-1.5 w-1.5 rounded-full ${item.dot}`} aria-hidden="true" />
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.dot}`} aria-hidden="true" />
           <span className="text-[#CBB6AB]">{item.label}</span>
           <span className="font-semibold text-[#EAD9D0] font-numeric">
             {loading ? '…' : item.value}
           </span>
-          <span className="text-[10px] text-[#CBB6AB]/60">{t.rates.perGram}</span>
+          <span className="text-[9px] lg:text-[10px] text-[#CBB6AB]/60">{t.rates.perGram}</span>
         </div>
       ))}
 
       {rates?.lastUpdated && (
-        <span className="shrink-0 pr-1 text-[10px] text-[#CBB6AB]/62 whitespace-nowrap font-numeric">
+        <span className="shrink-0 pr-0.5 lg:pr-1 text-[9.5px] lg:text-[10px] text-[#CBB6AB]/62 whitespace-nowrap font-numeric">
           {formatUpdatedTime(rates.marketUpdatedAt ?? rates.lastUpdated, lang)}
         </span>
       )}

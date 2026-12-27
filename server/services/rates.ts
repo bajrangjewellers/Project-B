@@ -11,7 +11,7 @@ import {
 import { fetchIbjaRatesForDate, round2 } from './ibja.js';
 import { fetchLiveSpotRates } from './spot.js';
 
-export interface PublicRatesSnapshot {
+export interface AdminRatesSnapshot {
   gold24kPerGram: number | null; // Purity 999
   gold22kPerGram: number | null; // Purity 916
   gold20kPerGram: number | null; // Purity 833
@@ -40,6 +40,18 @@ export interface PublicRatesSnapshot {
   tradingDayToday: boolean;
   ibjaConfigured: boolean;
 }
+
+export type PublicRatesSnapshot = Omit<
+  AdminRatesSnapshot,
+  | 'gold24kBasePerGram'
+  | 'gold22kBasePerGram'
+  | 'gold20kBasePerGram'
+  | 'gold18kBasePerGram'
+  | 'silverBasePerGram'
+  | 'lastFetchMessage'
+  | 'providerDetail'
+  | 'ibjaConfigured'
+>;
 
 // Clearly labelled SAMPLE rates used ONLY when no live API or saved DB rate is reachable.
 const SAMPLE_RATES = {
@@ -107,9 +119,10 @@ export function evaluateStaleness(
   }
 
   const tradingDaysDiff = countTradingDaysSince(rateDateIso, now);
-  const ageHours = fetchedAtIso
+  const rawAgeHours = fetchedAtIso
     ? (now.getTime() - new Date(fetchedAtIso).getTime()) / (1000 * 60 * 60)
     : 999;
+  const ageHours = Number.isFinite(rawAgeHours) ? rawAgeHours : 999;
 
   const isOverDayOldOnTradingDay =
     tradingDayToday && (tradingDaysDiff > 1 || (tradingDaysDiff === 1 && ageHours > 36));
@@ -224,7 +237,7 @@ export function ensureSpotRefreshIfDue(): void {
   });
 }
 
-export async function getPublicRatesSnapshot(now = new Date()): Promise<PublicRatesSnapshot> {
+async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot> {
   ensureSpotRefreshIfDue();
 
   const [rows, settings, lastLog] = await Promise.all([
@@ -404,6 +417,26 @@ export async function getPublicRatesSnapshot(now = new Date()): Promise<PublicRa
     tradingDayToday,
     ibjaConfigured: true,
   };
+}
+
+export async function getAdminRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot> {
+  return buildRatesSnapshot(now);
+}
+
+export async function getPublicRatesSnapshot(now = new Date()): Promise<PublicRatesSnapshot> {
+  const full = await buildRatesSnapshot(now);
+  const {
+    gold24kBasePerGram: _b24,
+    gold22kBasePerGram: _b22,
+    gold20kBasePerGram: _b20,
+    gold18kBasePerGram: _b18,
+    silverBasePerGram: _bAg,
+    lastFetchMessage: _lfm,
+    providerDetail: _pd,
+    ibjaConfigured: _ic,
+    ...publicSnapshot
+  } = full;
+  return publicSnapshot;
 }
 
 export async function refreshRatesFromIbja(

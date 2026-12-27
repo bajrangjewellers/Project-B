@@ -1,20 +1,45 @@
 import crypto from 'node:crypto';
-import type { Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import { config } from './config.js';
 
 const COOKIE_NAME = 'bj_admin_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 const PROCESS_SALT = crypto.randomBytes(32);
+const SCRYPT_KEYLEN = 32;
+const SCRYPT_OPTIONS: crypto.ScryptOptions = { N: 16384, r: 8, p: 1 };
+
+const EXPECTED_PASSWORD_HASH: Buffer | null = config.admin.configured
+  ? crypto.scryptSync(config.admin.password, PROCESS_SALT, SCRYPT_KEYLEN, SCRYPT_OPTIONS)
+  : null;
+
+let sessionEpoch = 1;
+
+export type AsyncRouteHandler = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<void>;
+
+export function asyncHandler(fn: AsyncRouteHandler): RequestHandler {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}
+
+export interface RateLimiter {
+  (key: string): boolean;
+  reset: (key: string) => void;
+}
 
 export function createRateLimiter(options: {
   windowMs: number;
   max: number;
   maxKeys?: number;
-}): (key: string) => boolean {
+}): RateLimiter {
   const hits = new Map<string, { count: number; resetAt: number }>();
   const maxKeys = options.maxKeys ?? 5000;
 
-  return (key: string): boolean => {
+  const check = ((key: string): boolean => {
     const now = Date.now();
     const entry = hits.get(key);
     if (!entry || now > entry.resetAt) {
@@ -22,10 +47,8 @@ export function createRateLimiter(options: {
         for (const [k, v] of hits) {
           if (now > v.resetAt) hits.delete(k);
         }
-        if (hits.size >= maxKeys) {
-          const oldest = hits.keys().next().value;
-          if (oldest !== undefined) hits.delete(oldest);
-        }
+        // Fail-safe backoff when saturated with active entries so blocked lockouts are never evicted.
+        if (hits.size >= maxKeys) return false;
       }
       hits.set(key, { count: 1, resetAt: now + options.windowMs });
       return true;
@@ -33,7 +56,13 @@ export function createRateLimiter(options: {
     if (entry.count >= options.max) return false;
     entry.count += 1;
     return true;
+  }) as RateLimiter;
+
+  check.reset = (key: string): void => {
+    hits.delete(key);
   };
+
+  return check;
 }
 
 export const checkLoginRateLimit = createRateLimiter({
@@ -41,11 +70,45 @@ export const checkLoginRateLimit = createRateLimiter({
   max: 8,
 });
 
-export function verifyAdminPassword(candidate: string): boolean {
-  if (!config.admin.password || !candidate || candidate.length > 256) return false;
-  const expected = crypto.scryptSync(config.admin.password, PROCESS_SALT, 32);
-  const actual = crypto.scryptSync(candidate, PROCESS_SALT, 32);
-  return crypto.timingSafeEqual(expected, actual);
+export function resetLoginRateLimit(ip: string): void {
+  checkLoginRateLimit.reset(ip);
+}
+
+function scryptAsync(
+  password: string,
+  salt: Buffer,
+  keylen: number,
+  options: crypto.ScryptOptions,
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, keylen, options, (err, derivedKey) => {
+      if (err) reject(err);
+      else resolve(derivedKey);
+    });
+  });
+}
+
+export async function verifyAdminPassword(candidate: unknown): Promise<boolean> {
+  if (
+    !config.admin.configured ||
+    !EXPECTED_PASSWORD_HASH ||
+    typeof candidate !== 'string' ||
+    candidate.length === 0 ||
+    candidate.length > 256
+  ) {
+    return false;
+  }
+  const actual = await scryptAsync(candidate, PROCESS_SALT, SCRYPT_KEYLEN, SCRYPT_OPTIONS);
+  if (actual.length !== EXPECTED_PASSWORD_HASH.length) return false;
+  return crypto.timingSafeEqual(EXPECTED_PASSWORD_HASH, actual);
+}
+
+export function bumpSessionEpoch(): void {
+  sessionEpoch += 1;
+}
+
+export function getSessionEpoch(): number {
+  return sessionEpoch;
 }
 
 function signPayload(payloadB64: string): string {
@@ -59,6 +122,7 @@ export function createSessionToken(): string {
   const payload = JSON.stringify({
     role: 'admin',
     exp: Date.now() + SESSION_TTL_MS,
+    epoch: sessionEpoch,
     nonce: crypto.randomBytes(12).toString('hex'),
   });
   const payloadB64 = Buffer.from(payload, 'utf8').toString('base64url');
@@ -77,10 +141,18 @@ export function verifySessionToken(token: string | undefined): boolean {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
   try {
     const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
-      role?: string;
-      exp?: number;
+      role?: unknown;
+      exp?: unknown;
+      epoch?: unknown;
     };
-    return parsed.role === 'admin' && typeof parsed.exp === 'number' && parsed.exp > Date.now();
+    return (
+      parsed.role === 'admin' &&
+      typeof parsed.exp === 'number' &&
+      Number.isFinite(parsed.exp) &&
+      parsed.exp > Date.now() &&
+      typeof parsed.epoch === 'number' &&
+      parsed.epoch === sessionEpoch
+    );
   } catch {
     return false;
   }
@@ -122,8 +194,45 @@ export function clearSessionCookie(res: Response): void {
 }
 
 export function isRequestAuthenticated(req: Request): boolean {
+  if (config.isProduction && !config.admin.sessionSecretConfigured) return false;
   const token = parseCookie(req.headers.cookie, COOKIE_NAME);
   return verifySessionToken(token);
+}
+
+export function parseValidatedHost(raw: string | undefined): { host: string; hostname: string } | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (!/^(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::\d{1,5})?$/.test(trimmed)) return null;
+  try {
+    const parsed = new URL(`http://${trimmed}`);
+    if (
+      parsed.username ||
+      parsed.password ||
+      parsed.pathname !== '/' ||
+      parsed.search ||
+      parsed.hash ||
+      parsed.hostname.includes('..')
+    ) {
+      return null;
+    }
+    return { host: trimmed, hostname: parsed.hostname.toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+
+export function isLoopbackHostname(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+}
+
+function parseOrigin(raw: string): string | null {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return `${parsed.protocol}//${parsed.host}`.toLowerCase();
+  } catch {
+    return null;
+  }
 }
 
 export function verifySameOrigin(req: Request, res: Response, next: NextFunction): void {
@@ -131,39 +240,60 @@ export function verifySameOrigin(req: Request, res: Response, next: NextFunction
     next();
     return;
   }
+
   const originHeader = req.headers.origin;
-  if (!originHeader || typeof originHeader !== 'string') {
+  const refererHeader = req.headers.referer;
+  let candidateOrigin: string | null = null;
+
+  if (typeof originHeader === 'string' && originHeader.trim().length > 0) {
+    candidateOrigin = parseOrigin(originHeader.trim());
+    if (!candidateOrigin) {
+      res.status(403).json({ error: 'csrf_origin_mismatch', message: 'Invalid request origin.' });
+      return;
+    }
+  } else if (typeof refererHeader === 'string' && refererHeader.trim().length > 0) {
+    candidateOrigin = parseOrigin(refererHeader.trim());
+    if (!candidateOrigin) {
+      res.status(403).json({ error: 'csrf_origin_mismatch', message: 'Invalid request referer.' });
+      return;
+    }
+  } else {
+    if (isRequestAuthenticated(req)) {
+      res.status(403).json({
+        error: 'csrf_origin_mismatch',
+        message: 'Missing Origin or Referer header on authenticated request.',
+      });
+      return;
+    }
     next();
     return;
   }
-  let originHost = '';
-  try {
-    originHost = new URL(originHeader).host.toLowerCase();
-  } catch {
-    res.status(403).json({ error: 'csrf_origin_mismatch', message: 'Invalid request origin.' });
+
+  const proto = req.protocol === 'https' ? 'https' : 'http';
+  const hostInfo = parseValidatedHost(req.get('host'));
+  const directOrigin = hostInfo ? parseOrigin(`${proto}://${hostInfo.host}`) : null;
+
+  if (config.siteUrl) {
+    const configuredOrigin = parseOrigin(config.siteUrl);
+    if (configuredOrigin && candidateOrigin === configuredOrigin) {
+      next();
+      return;
+    }
+    if (
+      !config.isProduction &&
+      hostInfo &&
+      isLoopbackHostname(hostInfo.hostname) &&
+      directOrigin &&
+      candidateOrigin === directOrigin
+    ) {
+      next();
+      return;
+    }
+    res.status(403).json({ error: 'csrf_origin_mismatch', message: 'Cross-origin request blocked.' });
     return;
   }
 
-  const forwardedHostRaw = req.headers['x-forwarded-host'];
-  const forwardedHost =
-    typeof forwardedHostRaw === 'string'
-      ? forwardedHostRaw.split(',')[0].trim().toLowerCase()
-      : '';
-  const directHost = (req.get('host') ?? '').toLowerCase();
-  const configuredHost = (() => {
-    if (!config.siteUrl) return '';
-    try {
-      return new URL(config.siteUrl).host.toLowerCase();
-    } catch {
-      return '';
-    }
-  })();
-
-  if (
-    originHost === directHost ||
-    (forwardedHost && originHost === forwardedHost) ||
-    (configuredHost && originHost === configuredHost)
-  ) {
+  if (directOrigin && candidateOrigin === directOrigin) {
     next();
     return;
   }

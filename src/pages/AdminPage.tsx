@@ -80,9 +80,6 @@ export function AdminPage({ onRatesChanged, onProductsChanged }: AdminPageProps)
       .then(async (status) => {
         setPasswordConfigured(status.passwordConfigured);
         setAuthenticated(status.authenticated);
-        setDbConnected(status.dbConnected);
-        setIbjaConfigured(status.ibjaConfigured);
-        setIbjaEnv(status.ibjaEnv);
         if (status.authenticated) {
           await loadSettings();
         }
@@ -147,9 +144,12 @@ export function AdminPage({ onRatesChanged, onProductsChanged }: AdminPageProps)
 
   if (checking) {
     return (
-      <section className="mx-auto max-w-md px-4 py-20 text-center text-sm text-[#CBB6AB]">
-        {t.admin.loading}
-      </section>
+      <>
+        <PageMeta title={t.admin.pageTitle} description={t.admin.subtitle} noIndex />
+        <section className="mx-auto max-w-md px-4 py-20 text-center text-sm text-[#CBB6AB]">
+          {t.admin.loading}
+        </section>
+      </>
     );
   }
 
@@ -283,7 +283,7 @@ export function AdminPage({ onRatesChanged, onProductsChanged }: AdminPageProps)
         </div>
 
         {/* Section Tabs */}
-        <div className="flex flex-wrap items-center gap-2.5" role="tablist">
+        <div className="flex flex-wrap items-center gap-2.5" role="tablist" aria-label={t.admin.tabsAria}>
           <button
             id="admin-tab-rates"
             type="button"
@@ -415,7 +415,11 @@ export function AdminPage({ onRatesChanged, onProductsChanged }: AdminPageProps)
                 ))}
               </div>
 
+              <label htmlFor="manual-note-input" className="sr-only">
+                {t.admin.noteLabel}
+              </label>
               <input
+                id="manual-note-input"
                 type="text"
                 value={settings.manual_note ?? ''}
                 onChange={(e) => setSettings((s) => ({ ...s, manual_note: e.target.value }))}

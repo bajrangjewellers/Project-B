@@ -89,10 +89,12 @@ export function AdminCollectionManager({
     const file = e.target.files?.[0];
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setNotice({ type: 'err', text: t.admin.invalidImage });
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setNotice({ type: 'err', text: t.admin.imageTooLarge });
       return;
     }
@@ -239,7 +241,10 @@ export function AdminCollectionManager({
               </div>
 
               <div className="flex-1 space-y-2.5">
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#DFC17F]">
+                <label
+                  htmlFor="product-photo-input"
+                  className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#DFC17F]"
+                >
                   {t.admin.photoLabel}
                 </label>
                 <input
@@ -252,9 +257,14 @@ export function AdminCollectionManager({
                 />
                 <p className="text-[11px] text-[#CBB6AB]/70">{t.admin.photoHint}</p>
                 <input
+                  id="product-image-url-input"
                   type="text"
+                  aria-label={t.admin.imageUrlLabel}
                   value={form.existingImage}
-                  onChange={(e) => setForm((f) => ({ ...f, existingImage: e.target.value }))}
+                  onChange={(e) => {
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                    setForm((f) => ({ ...f, existingImage: e.target.value, imageDataUrl: null }));
+                  }}
                   placeholder={t.admin.imageUrlPlaceholder}
                   className="w-full rounded-xl border border-[#D6B876]/24 bg-[#140505]/75 px-3 py-2 text-xs text-[#EAD9D0] placeholder:text-[#CBB6AB]/40 focus:border-[#DFC17F] focus:outline-none"
                 />

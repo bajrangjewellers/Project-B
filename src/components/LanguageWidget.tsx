@@ -55,7 +55,7 @@ export function LanguageWidget() {
         <aside
           id="lang-first-visit-card"
           aria-label={t.langCard.prompt}
-          className="glass-panel drawer-enter fixed top-[4.75rem] right-3 sm:right-5 lg:top-[5.5rem] lg:right-8 z-50 w-52 rounded-2xl p-3.5"
+          className="glass-panel drawer-enter fixed top-[7.25rem] right-3 sm:top-[7.25rem] sm:right-5 lg:top-[7.5rem] lg:right-8 z-50 w-52 rounded-2xl p-3.5"
         >
           <div className="mb-2.5 flex items-center gap-2 text-xs font-medium text-[#D6B876]">
             <Globe className="h-3.5 w-3.5 shrink-0" />

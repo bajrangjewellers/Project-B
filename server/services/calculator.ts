@@ -82,7 +82,7 @@ export function validateCalculatorInput(
       code: 'invalid_weight_range',
       message: {
         en: 'For weights above 10,000 g, please ask us directly on WhatsApp.',
-        hi: '10,000 ग्राम से अधिक वज़न के लिए कृपया WhatsApp पर संपर्क करें।',
+        hi: '10,000 ग्राम से अधिक वज़न के लिए कृपया व्हाट्सऐप पर संपर्क करें।',
       },
     };
   }

@@ -50,7 +50,7 @@ export function buildWhatsAppUrl(rawNumber: string, message: string): string {
   const digits = cleanPhoneDigits(rawNumber);
   const encoded = encodeURIComponent(message);
   if (!digits) {
-    // Graceful fallback while [NUMBER] placeholder is still set
+    // Graceful fallback when phone digits are empty
     return `https://wa.me/?text=${encoded}`;
   }
   return `https://wa.me/${digits}?text=${encoded}`;
@@ -73,8 +73,38 @@ export const DEFAULT_SHOP_DETAILS = {
   lng: 77.7369161,
 } as const;
 
+export function localizeShopValue(
+  serverValue: string | undefined,
+  defaultEn: string,
+  localized: string,
+  lang: Language,
+): string {
+  const value = serverValue?.trim();
+  if (!value || value === defaultEn) {
+    return lang === 'hi' ? localized : defaultEn;
+  }
+  return value;
+}
+
+function isAllowedGoogleMapsUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'maps.app.goo.gl') return true;
+    if (host === 'goo.gl') return parsed.pathname.startsWith('/maps');
+    if (host === 'google.com' || host === 'www.google.com' || host === 'maps.google.com') {
+      return parsed.pathname.startsWith('/maps');
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function buildMapSearchUrl(address: string, customUrl?: string): string {
-  if (customUrl && /^https?:\/\//i.test(customUrl)) return customUrl;
+  if (customUrl && isAllowedGoogleMapsUrl(customUrl.trim())) return customUrl.trim();
   const query =
     !address || address === '[ADDRESS]'
       ? `${DEFAULT_SHOP_DETAILS.name}, ${DEFAULT_SHOP_DETAILS.address}`

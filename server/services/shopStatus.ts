@@ -26,10 +26,11 @@ export function getShopStatus(now = new Date()): ShopStatus {
     weekday: 'short',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   }).formatToParts(now);
 
-  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
+  const rawHour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
+  const hour = Number.isFinite(rawHour) ? rawHour % 24 : 12;
   const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
   const weekdayStr = (parts.find((p) => p.type === 'weekday')?.value ?? 'Mon').toLowerCase();
   const weekdayMap: Record<string, number> = {
