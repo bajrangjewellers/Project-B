@@ -52,8 +52,8 @@ function parseProductPayload(body: Record<string, unknown>):
   const finishObj = (body.finish ?? {}) as Record<string, unknown>;
   const descObj = (body.description ?? {}) as Record<string, unknown>;
 
-  if (!code || code.length < 2) {
-    return { ok: false, message: 'Product code is required (e.g. BJ-NK-205).' };
+  if (!/^[A-Z0-9][A-Z0-9._\-/ ]{1,31}$/i.test(code)) {
+    return { ok: false, message: 'Product code is required (letters, numbers, dashes; e.g. BJ-NK-205).' };
   }
   if (!ALLOWED_CATEGORIES.includes(rawCat as ProductCategory)) {
     return { ok: false, message: 'Category must be rings, necklaces, earrings, or bangles.' };
@@ -256,7 +256,7 @@ adminRouter.post('/products', requireAdmin, async (req, res) => {
 
 adminRouter.put('/products/:id', requireAdmin, async (req, res) => {
   const id = String(req.params.id ?? '').trim();
-  if (!id || id.length > 64) {
+  if (!/^[a-zA-Z0-9._-]{1,64}$/.test(id)) {
     res.status(400).json({ error: 'invalid_id', message: 'Invalid product ID.' });
     return;
   }
@@ -276,7 +276,7 @@ adminRouter.put('/products/:id', requireAdmin, async (req, res) => {
 
 adminRouter.delete('/products/:id', requireAdmin, async (req, res) => {
   const id = String(req.params.id ?? '').trim();
-  if (!id || id.length > 64) {
+  if (!/^[a-zA-Z0-9._-]{1,64}$/.test(id)) {
     res.status(400).json({ error: 'invalid_id', message: 'Invalid product ID.' });
     return;
   }

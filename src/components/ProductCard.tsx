@@ -47,6 +47,8 @@ export function ProductCard({
         <img
           src={product.image}
           alt={title}
+          width={750}
+          height={1000}
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"

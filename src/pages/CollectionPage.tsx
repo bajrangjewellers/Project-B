@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { ProductCard } from '../components/ProductCard';
 import { QuickViewModal } from '../components/QuickViewModal';
+import { DEFAULT_SHOP_DETAILS } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { ProductCategory, ProductItem, ShopInfo } from '../types';
 
@@ -20,6 +21,7 @@ export function CollectionPage({ products, shop }: CollectionPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState<ProductItem | null>(null);
 
+  const whatsappNumber = shop?.whatsappNumber ?? DEFAULT_SHOP_DETAILS.whatsappNumber;
   const paramCat = (searchParams.get('category') ?? 'all').toLowerCase() as FilterKey;
   const activeFilter: FilterKey = FILTERS.includes(paramCat) ? paramCat : 'all';
 
@@ -91,7 +93,7 @@ export function CollectionPage({ products, shop }: CollectionPageProps) {
               <ProductCard
                 key={item.id}
                 product={item}
-                whatsappNumber={shop?.whatsappNumber ?? '[NUMBER]'}
+                whatsappNumber={whatsappNumber}
                 onQuickView={setSelected}
                 index={idx}
                 variant="gallery"
@@ -118,7 +120,7 @@ export function CollectionPage({ products, shop }: CollectionPageProps) {
 
       <QuickViewModal
         product={selected}
-        whatsappNumber={shop?.whatsappNumber ?? '[NUMBER]'}
+        whatsappNumber={whatsappNumber}
         onClose={() => setSelected(null)}
       />
     </>

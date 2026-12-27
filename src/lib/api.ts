@@ -60,6 +60,7 @@ export const api = {
     topic: string;
     message: string;
     lang: Language;
+    website?: string;
   }) =>
     fetchJson<{ ok: boolean; id: number; created_at: string }>('/api/enquiries', {
       method: 'POST',

@@ -24,7 +24,7 @@ export const CATALOG: ProductItem[] = [
     },
     purity: '22K',
     approxWeightGrams: 68.4,
-    image: '/images/hero-necklace.jpg',
+    image: '/images/hero-necklace.webp',
     featured: true,
     description: {
       en: 'Three-tier heirloom temple haar finished with hand-set ruby cabochons and delicate gold drop clusters.',
@@ -42,7 +42,7 @@ export const CATALOG: ProductItem[] = [
     },
     purity: '22K',
     approxWeightGrams: 42.6,
-    image: '/images/necklace-choker.jpg',
+    image: '/images/necklace-choker.webp',
     featured: true,
     description: {
       en: 'Regal bridal choker sculpted with fine rawa granulation and hand-strung freshwater pearl fringe.',
@@ -60,7 +60,7 @@ export const CATALOG: ProductItem[] = [
     },
     purity: '22K',
     approxWeightGrams: 18.2,
-    image: '/images/earrings-jhumka.jpg',
+    image: '/images/earrings-jhumka.webp',
     featured: true,
     description: {
       en: 'Classic bell jhumkas crowned with sacred motif studs and softly chiming gold-pearl ghungroo drops.',
@@ -78,7 +78,7 @@ export const CATALOG: ProductItem[] = [
     },
     purity: '22K',
     approxWeightGrams: 48.0,
-    image: '/images/bangles-kada.jpg',
+    image: '/images/bangles-kada.webp',
     featured: true,
     description: {
       en: 'Pair of sculpted floral kadas highlighted with subtle crimson accents and smooth screw-lock clasp.',
@@ -96,7 +96,7 @@ export const CATALOG: ProductItem[] = [
     },
     purity: '22K',
     approxWeightGrams: 7.4,
-    image: '/images/ring-solitaire.jpg',
+    image: '/images/ring-solitaire.webp',
     featured: true,
     description: {
       en: 'Statement floral filigree ring cradling a luminous uncut polki bezel crafted for festive wear.',
@@ -114,7 +114,7 @@ export const CATALOG: ProductItem[] = [
     },
     purity: '22K',
     approxWeightGrams: 6.1,
-    image: '/images/ring-band.jpg',
+    image: '/images/ring-band.webp',
     featured: false,
     description: {
       en: 'Unisex carved gold band edged with delicate millet beading and timeless paisley relief work.',
@@ -132,7 +132,7 @@ export const CATALOG: ProductItem[] = [
     },
     purity: '22K',
     approxWeightGrams: 14.8,
-    image: '/images/necklace-pendant.jpg',
+    image: '/images/necklace-pendant.webp',
     featured: false,
     description: {
       en: 'Graceful lotus motif pendant suspended from a flexible braided chain for daily and festive elegance.',
@@ -150,7 +150,7 @@ export const CATALOG: ProductItem[] = [
     },
     purity: '22K',
     approxWeightGrams: 21.5,
-    image: '/images/earrings-chandbali.jpg',
+    image: '/images/earrings-chandbali.webp',
     featured: false,
     description: {
       en: 'Layered crescent filigree chandbalis trimmed with luminous seed pearls for effortless sway.',
@@ -168,7 +168,7 @@ export const CATALOG: ProductItem[] = [
     },
     purity: '22K',
     approxWeightGrams: 34.2,
-    image: '/images/bangles-churi.jpg',
+    image: '/images/bangles-churi.webp',
     featured: true,
     description: {
       en: 'Slender stackable churis featuring crisp diamond-cut geometric facets framed by fine beaded rims.',

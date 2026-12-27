@@ -7,7 +7,7 @@ export function NotFoundPage() {
   const { t } = useLanguage();
   return (
     <>
-      <PageMeta title={`${t.notFound.title} — ${t.brandName}`} description={t.notFound.body} />
+      <PageMeta title={`${t.notFound.title} — ${t.brandName}`} description={t.notFound.body} noIndex />
       <section className="mx-auto max-w-lg px-4 py-24 text-center">
         <GlassCard className="rounded-2xl p-10">
           <p className="text-xs font-medium uppercase tracking-[0.28em] text-[#DFC17F]">404</p>

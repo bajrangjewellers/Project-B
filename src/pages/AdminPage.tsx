@@ -156,7 +156,7 @@ export function AdminPage({ onRatesChanged, onProductsChanged }: AdminPageProps)
   if (!authenticated) {
     return (
       <>
-        <PageMeta title={t.admin.pageTitle} description={t.admin.subtitle} />
+        <PageMeta title={t.admin.pageTitle} description={t.admin.subtitle} noIndex />
         <section className="mx-auto max-w-md px-4 py-16">
           <GlassCard glow className="p-7">
             <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[#D6B876]/35 bg-[#D6B876]/12 text-[#D6B876]">
@@ -209,7 +209,7 @@ export function AdminPage({ onRatesChanged, onProductsChanged }: AdminPageProps)
 
   return (
     <>
-      <PageMeta title={t.admin.pageTitle} description={t.admin.subtitle} />
+      <PageMeta title={t.admin.pageTitle} description={t.admin.subtitle} noIndex />
       <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14 space-y-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

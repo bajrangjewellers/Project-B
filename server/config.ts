@@ -17,21 +17,59 @@ const isDbConfigured =
   rawDbPass.length > 0 &&
   rawDbPass !== 'replace_with_strong_db_password';
 
+function sanitizeSiteUrl(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return `${parsed.protocol}//${parsed.host}`;
+    }
+  } catch {
+    // Ignore malformed SITE_URL
+  }
+  return '';
+}
+
+const isProduction = process.env.NODE_ENV === 'production';
+const rawSessionSecret = (process.env.SESSION_SECRET ?? '').trim();
+const isSessionSecretWeak =
+  rawSessionSecret.length < 32 || rawSessionSecret === 'replace_with_random_64_char_hex_secret';
+const rawAdminPass = process.env.ADMIN_PASSWORD ?? '';
+const isAdminConfigured =
+  rawAdminPass.trim().length > 0 && rawAdminPass !== 'change_me_to_a_strong_password';
+
+if (isProduction && isSessionSecretWeak) {
+  console.warn('[SECURITY] SESSION_SECRET is unset or shorter than 32 chars; using ephemeral secret.');
+}
+if (isProduction && isAdminConfigured && rawAdminPass.length < 10) {
+  console.warn('[SECURITY] ADMIN_PASSWORD is shorter than 10 characters; consider strengthening it.');
+}
+
+const parsedLat = Number(process.env.SHOP_LAT ?? '27.727904');
+const parsedLng = Number(process.env.SHOP_LNG ?? '77.7369161');
+
 export const config = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
-  isProduction: process.env.NODE_ENV === 'production',
+  isProduction,
   port: Number.parseInt(process.env.PORT ?? '3000', 10) || 3000,
+  siteUrl: sanitizeSiteUrl(process.env.SITE_URL),
 
   shop: {
     name: (process.env.SHOP_NAME ?? 'Bajrang Jewellers').trim(),
-    whatsappNumber: (process.env.SHOP_WHATSAPP_NUMBER ?? '[NUMBER]').trim(),
-    phone: (process.env.SHOP_PHONE ?? '[NUMBER]').trim(),
-    address: (process.env.SHOP_ADDRESS ?? '[ADDRESS]').trim(),
-    hoursText: (process.env.SHOP_HOURS ?? '[HOURS]').trim(),
-    mapUrl: (process.env.SHOP_MAP_URL ?? 'https://maps.app.goo.gl/T5QQALNoNPiXenSH8').trim(),
+    whatsappNumber: (process.env.SHOP_WHATSAPP_NUMBER ?? '919720620111').trim(),
+    phone: (process.env.SHOP_PHONE ?? '+91 97206 20111').trim(),
+    address: (
+      process.env.SHOP_ADDRESS ??
+      'Main Road, near State Bank, Tentigaon, Mant, Mathura, Uttar Pradesh 281202, India'
+    ).trim(),
+    hoursText: (process.env.SHOP_HOURS ?? 'Daily: 9:00 AM – 8:00 PM').trim(),
+    mapUrl: (process.env.SHOP_MAP_URL ?? 'https://maps.app.goo.gl/b97t55QPfgMKsGjt5').trim(),
     mapEmbedUrl: (process.env.SHOP_MAP_EMBED_URL ?? '').trim(),
-    openTime: (process.env.SHOP_OPEN_TIME ?? '10:30').trim(),
-    closeTime: (process.env.SHOP_CLOSE_TIME ?? '20:30').trim(),
+    lat: Number.isFinite(parsedLat) ? parsedLat : 27.727904,
+    lng: Number.isFinite(parsedLng) ? parsedLng : 77.7369161,
+    openTime: (process.env.SHOP_OPEN_TIME ?? '09:00').trim(),
+    closeTime: (process.env.SHOP_CLOSE_TIME ?? '20:00').trim(),
     closedDays: (process.env.SHOP_CLOSED_DAYS ?? '')
       .split(',')
       .map((s) => s.trim())
@@ -47,6 +85,7 @@ export const config = {
     database: rawDbName,
     user: rawDbUser,
     password: rawDbPass,
+    ssl: (process.env.DB_SSL ?? '').trim().toLowerCase() === 'true',
   },
 
   ibja: {
@@ -63,16 +102,16 @@ export const config = {
       const n = Number(process.env.SPOT_IMPORT_DUTY_FACTOR ?? '1.15');
       return Number.isFinite(n) && n >= 0.8 && n <= 1.6 ? n : 1.15;
     })(),
-    cacheTtlMs: 60 * 1000, // 60 seconds for real-time updates (gold-api.com allows 6 req/s)
+    cacheTtlMs: 60 * 1000,
   },
 
   admin: {
-    password: process.env.ADMIN_PASSWORD ?? '',
-    configured: (process.env.ADMIN_PASSWORD ?? '').trim().length > 0 &&
-      process.env.ADMIN_PASSWORD !== 'change_me_to_a_strong_password',
+    password: rawAdminPass,
+    configured: isAdminConfigured,
     sessionSecret:
-      (process.env.SESSION_SECRET ?? '').trim() ||
-      crypto.createHash('sha256').update(`bj-ephemeral-${process.pid}-${Date.now()}`).digest('hex'),
+      !isSessionSecretWeak && rawSessionSecret
+        ? rawSessionSecret
+        : crypto.randomBytes(32).toString('hex'),
   },
 
   cronSecret: (process.env.CRON_SECRET ?? '').trim(),

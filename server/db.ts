@@ -95,6 +95,7 @@ export async function initDatabase(): Promise<void> {
       database: config.db.database,
       user: config.db.user,
       password: config.db.password,
+      ssl: config.db.ssl ? { rejectUnauthorized: true } : undefined,
       waitForConnections: true,
       connectionLimit: 6,
       queueLimit: 0,
@@ -221,6 +222,17 @@ export async function initDatabase(): Promise<void> {
         );
       }
       console.log(`[DB] Seeded ${CATALOG.length} default products into MySQL.`);
+    } else {
+      const defaultIds = CATALOG.map((p) => p.id);
+      const placeholders = defaultIds.map(() => '?').join(', ');
+      await pool.query(
+        `UPDATE products
+         SET image_url = REPLACE(image_url, '.jpg', '.webp')
+         WHERE image_data IS NULL
+           AND image_url LIKE '/images/%.jpg'
+           AND id IN (${placeholders})`,
+        defaultIds,
+      );
     }
 
     dbAvailable = true;
@@ -681,7 +693,7 @@ export async function createProduct(
   const nowIso = new Date().toISOString();
   const imageUrl = imageUpload
     ? `/api/products/${encodeURIComponent(id)}/image?v=${Date.now()}`
-    : input.image || '/images/hero-necklace.jpg';
+    : input.image || '/images/hero-necklace.webp';
 
   if (isDbConnected() && pool) {
     const [maxRows] = await pool.query<RowDataPacket[]>(`SELECT COALESCE(MAX(sort_order), -1) AS m FROM products`);

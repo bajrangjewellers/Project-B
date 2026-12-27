@@ -4,7 +4,7 @@ import { GlassCard } from '../components/GlassCard';
 import { PageMeta } from '../components/PageMeta';
 import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { api } from '../lib/api';
-import { buildWhatsAppUrl, formatINR, formatUpdatedTime } from '../lib/format';
+import { buildWhatsAppUrl, DEFAULT_SHOP_DETAILS, formatINR, formatUpdatedTime } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { CalculateResponse, CaratKey, RatesSnapshot, ShopInfo } from '../types';
 
@@ -28,7 +28,7 @@ export function CalculatorPage({ rates, shop }: CalculatorPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CalculateResponse | null>(null);
 
-  const whatsappNumber = shop?.whatsappNumber ?? '[NUMBER]';
+  const whatsappNumber = shop?.whatsappNumber ?? DEFAULT_SHOP_DETAILS.whatsappNumber;
   const showStaleAskOnly = Boolean(
     rates?.isOverDayOldOnTradingDay || rates?.source === 'UNAVAILABLE',
   );
@@ -147,10 +147,17 @@ export function CalculatorPage({ rates, shop }: CalculatorPageProps) {
           ) : (
             <form onSubmit={handleSubmit} noValidate className="space-y-5">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC17F]">
+                <span
+                  id="purity-label"
+                  className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC17F]"
+                >
                   {t.calculator.caratLabel}
-                </label>
-                <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="purity-label"
+                  className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+                >
                   {CARATS.map((option) => {
                     const active = carat === option.key;
                     const rateValue =

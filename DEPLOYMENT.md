@@ -67,26 +67,30 @@ This outputs:
    | --- | --- |
    | `NODE_ENV` | `production` |
    | `PORT` | *(leave Hostinger default if provided, or `3000`)* |
+   | `SITE_URL` | Leave blank until your domain is live, then set `https://YOUR-DOMAIN.com` |
    | `SHOP_NAME` | `Bajrang Jewellers` |
-   | `SHOP_WHATSAPP_NUMBER` | `91XXXXXXXXXX` (country code + number, no `+` or spaces) |
-   | `SHOP_PHONE` | `+91 XXXXX XXXXX` |
-   | `SHOP_ADDRESS` | Your full showroom address |
-   | `SHOP_HOURS` | e.g. `Mon–Sun: 10:30 AM – 8:30 PM` |
-   | `SHOP_MAP_URL` | `https://maps.app.goo.gl/T5QQALNoNPiXenSH8` |
-   | `SHOP_MAP_EMBED_URL` | Optional `<iframe src="...">` URL from Google Maps → Share → Embed a map |
-   | `SHOP_OPEN_TIME` | `10:30` (24-hour IST format) |
-   | `SHOP_CLOSE_TIME` | `20:30` (24-hour IST format) |
-   | `SHOP_CLOSED_DAYS` | Optional: `0` for Sunday, `2` for Tuesday (comma-separated) |
+   | `SHOP_WHATSAPP_NUMBER` | `919720620111` |
+   | `SHOP_PHONE` | `+91 97206 20111` |
+   | `SHOP_ADDRESS` | `Main Road, near State Bank, Tentigaon, Mant, Mathura, Uttar Pradesh 281202, India` |
+   | `SHOP_HOURS` | `Daily: 9:00 AM – 8:00 PM` |
+   | `SHOP_MAP_URL` | `https://maps.app.goo.gl/b97t55QPfgMKsGjt5` |
+   | `SHOP_LAT` | `27.727904` |
+   | `SHOP_LNG` | `77.7369161` |
+   | `SHOP_MAP_EMBED_URL` | Optional override `<iframe src="...">` URL (keyless coordinate embed is enabled by default) |
+   | `SHOP_OPEN_TIME` | `09:00` (24-hour IST format) |
+   | `SHOP_CLOSE_TIME` | `20:00` (24-hour IST format) |
+   | `SHOP_CLOSED_DAYS` | Leave blank for open daily (or `0` for Sunday, `2` for Tuesday) |
    | `DB_HOST` | `localhost` (or the host shown in hPanel Databases) |
    | `DB_PORT` | `3306` |
    | `DB_NAME` | Your Hostinger DB name from Step 3 |
    | `DB_USER` | Your Hostinger DB username from Step 3 |
    | `DB_PASSWORD` | Your Hostinger DB password from Step 3 |
+   | `DB_SSL` | `false` (set `true` if remote MySQL requires TLS) |
    | `IBJA_API_KEY` | Official IBJA API token (if blank, server auto-fetches live internet spot gold/silver rates via `api.gold-api.com/price/XAU/INR` & `/XAG/INR` with `frankfurter.dev` fallback, refreshed every 60 seconds; offline falls back to `SAMPLE`) |
    | `IBJA_ENV` | `production` (or `uat` for testing — UAT returns rates from 4 days prior) |
    | `ENABLE_LIVE_SPOT_FALLBACK` | `true` (set `false` to disable automatic public internet spot fallback) |
    | `SPOT_IMPORT_DUTY_FACTOR` | `1.15` (adjusts global spot for India's 15% customs duty; set `1.0` for global spot) |
-   | `ADMIN_PASSWORD` | A strong password for `/admin` |
+   | `ADMIN_PASSWORD` | A strong unique password for `/admin` (10+ characters) |
    | `SESSION_SECRET` | Random 64-char string (run `openssl rand -hex 32` once) |
    | `CRON_SECRET` | Random 32-char string (run `openssl rand -hex 16` once) |
 
@@ -142,4 +146,6 @@ In **hPanel** → **Advanced** → **Cron Jobs**, create **two** cron jobs (choo
 - [ ] Test Contact form submission → confirms enquiry saved and opens WhatsApp pre-filled
 - [ ] Test refreshing `/collection`, `/calculator`, `/contact`, and `/admin` directly (no 404)
 - [ ] Test English (`EN`) and Hindi (`हिं`) switching and WhatsApp pre-filled messages
-- [ ] Confirm phone number, address, hours, and `SHOP_MAP_EMBED_URL` replace placeholders (`[NUMBER]`, `[ADDRESS]`, `[HOURS]`)
+- [ ] Open `https://YOUR-DOMAIN.com/robots.txt` and `/sitemap.xml` → verify live domain URLs and `/admin` disallowed
+- [ ] Verify `/privacy`, Call (`tel:+919720620111`), Directions, and floating WhatsApp button on every public page
+- [ ] Confirm `SITE_URL` is set in Hostinger env vars once your domain is connected, and replace sample catalog photos/weights with real counter inventory in `/admin`

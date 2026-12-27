@@ -11,12 +11,29 @@ export function BrandLogo({ size = 'md', useCustomLogo = false, className = '' }
   const dims =
     size === 'sm' ? 'h-8 w-auto' : size === 'lg' ? 'h-12 w-auto' : 'h-10 w-auto';
 
-  const src = useCustomLogo ? '/brand/logo.png' : '/brand/logo-mark.svg';
+  if (useCustomLogo) {
+    return (
+      <picture className="shrink-0">
+        <source srcSet="/brand/logo.webp" type="image/webp" />
+        <img
+          src="/brand/logo.png"
+          alt="Bajrang Jewellers"
+          width={393}
+          height={512}
+          decoding="async"
+          className={`${dims} shrink-0 object-contain ${className}`}
+        />
+      </picture>
+    );
+  }
 
   return (
     <img
-      src={src}
+      src="/brand/logo-mark.svg"
       alt="Bajrang Jewellers"
+      width={64}
+      height={64}
+      decoding="async"
       className={`${dims} shrink-0 object-contain ${className}`}
     />
   );

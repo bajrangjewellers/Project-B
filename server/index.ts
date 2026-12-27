@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { verifySameOrigin } from './auth.js';
 import { config } from './config.js';
 import { closeDatabase, initDatabase } from './db.js';
 import { publicRouter } from './routes/public.js';
@@ -13,21 +14,145 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distDir = path.resolve(__dirname, '../dist');
 
+const CSP_HEADER = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self'",
+  'frame-src https://maps.google.com https://www.google.com',
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self' https://wa.me",
+  "object-src 'none'",
+].join('; ');
+
+function resolvePublicOrigin(req: express.Request): string {
+  if (config.siteUrl) return config.siteUrl;
+  const protoHeader = req.headers['x-forwarded-proto'];
+  const rawProto =
+    typeof protoHeader === 'string'
+      ? protoHeader.split(',')[0].trim().toLowerCase()
+      : (req.protocol || 'https').toLowerCase();
+  const proto = rawProto === 'http' ? 'http' : 'https';
+  const hostHeader = req.headers['x-forwarded-host'];
+  const rawHost = (
+    typeof hostHeader === 'string'
+      ? hostHeader.split(',')[0].trim()
+      : req.get('host') || 'localhost'
+  ).toLowerCase();
+  const safeHost = /^[a-z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : `localhost:${config.port}`;
+  return `${proto}://${safeHost}`;
+}
+
+function escapeXml(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-// Basic security headers without external dependencies
-app.use((_req, res, next) => {
+// Enforce HTTPS behind proxy in production (skip local loopback and health checks)
+app.use((req, res, next) => {
+  if (config.isProduction && req.path !== '/api/health') {
+    const protoHeader = req.headers['x-forwarded-proto'];
+    const proto = typeof protoHeader === 'string' ? protoHeader.split(',')[0].trim() : '';
+    const host = (req.get('host') ?? '').toLowerCase();
+    const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+    if (proto === 'http' && !isLocal) {
+      res.redirect(301, `https://${req.get('host')}${req.originalUrl}`);
+      return;
+    }
+  }
+  next();
+});
+
+// Security headers
+app.use((req, res, next) => {
+  res.setHeader('Content-Security-Policy', CSP_HEADER);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  const protoHeader = req.headers['x-forwarded-proto'];
+  const isHttps =
+    req.secure || (typeof protoHeader === 'string' && protoHeader.split(',')[0].trim() === 'https');
+  if (config.isProduction && isHttps) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 });
+
+// Dynamic robots.txt and sitemap.xml (uses SITE_URL when configured, otherwise request origin)
+app.get('/robots.txt', (req, res) => {
+  const origin = resolvePublicOrigin(req);
+  const lines = [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    `Sitemap: ${origin}/sitemap.xml`,
+    '',
+  ];
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(lines.join('\n'));
+});
+
+app.get('/sitemap.xml', (req, res) => {
+  const origin = resolvePublicOrigin(req);
+  const today = new Date().toISOString().slice(0, 10);
+  const routes = [
+    { path: '/', priority: '1.0', changefreq: 'daily' },
+    { path: '/collection', priority: '0.9', changefreq: 'weekly' },
+    { path: '/calculator', priority: '0.8', changefreq: 'daily' },
+    { path: '/contact', priority: '0.8', changefreq: 'monthly' },
+    { path: '/privacy', priority: '0.3', changefreq: 'yearly' },
+  ];
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...routes.map(
+      (r) =>
+        `  <url>\n    <loc>${escapeXml(`${origin}${r.path}`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${r.changefreq}</changefreq>\n    <priority>${r.priority}</priority>\n  </url>`,
+    ),
+    '</urlset>',
+    '',
+  ].join('\n');
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(xml);
+});
+
+// CSRF same-origin guard for state-changing API routes
+app.use('/api/admin', verifySameOrigin);
+app.use('/api/enquiries', verifySameOrigin);
+app.use('/api/calculate', verifySameOrigin);
 
 // Allow larger JSON solely for admin product photo uploads (validated to <= 2MB decoded)
 app.use('/api/admin/products', express.json({ limit: '4mb' }));
 app.use(express.json({ limit: '64kb' }));
+
+// Clean error response for malformed or oversized JSON payloads
+app.use((err: { type?: string; status?: number }, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json({ error: 'payload_too_large', message: 'Request payload is too large.' });
+    return;
+  }
+  if (err instanceof SyntaxError && err.status === 400) {
+    res.status(400).json({ error: 'invalid_json', message: 'Malformed JSON body.' });
+    return;
+  }
+  next(err);
+});
 
 // API routes
 app.use('/api', publicRouter);
@@ -42,11 +167,13 @@ if (fs.existsSync(distDir)) {
 
   app.use(
     express.static(distDir, {
-      maxAge: '7d',
+      maxAge: '30d',
       index: false,
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('index.html')) {
           res.setHeader('Cache-Control', 'no-store, must-revalidate');
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         }
       },
     }),

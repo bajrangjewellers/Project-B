@@ -67,6 +67,9 @@ export function QuickViewModal({ product, whatsappNumber, onClose }: QuickViewMo
               <img
                 src={product.image}
                 alt={product.name[lang]}
+                width={750}
+                height={1000}
+                decoding="async"
                 className="h-full w-full object-cover"
               />
             </div>

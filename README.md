@@ -14,6 +14,7 @@ Full-stack web application for Bajrang Jewellers featuring a bilingual (English 
 - `/collection` — Category filters (`All`, `Rings`, `Necklaces`, `Earrings`, `Bangles`), quick view, and WhatsApp enquiry links
 - `/calculator` — Server-side gold estimator (`24K`, `22K`, `20K`, `18K`) with decimal gram validation
 - `/contact` — Live open/closed shop status, quick replies, WhatsApp message preview, and enquiry form
+- `/privacy` — Privacy policy covering enquiry data, local storage, and external services
 - `/admin` — Session-authenticated panel for premiums, manual overrides, rate refreshes, enquiries, and product CRUD with image uploads
 
 ## Local Development

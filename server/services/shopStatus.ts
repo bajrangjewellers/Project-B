@@ -43,8 +43,8 @@ export function getShopStatus(now = new Date()): ShopStatus {
   };
   const weekday = weekdayMap[weekdayStr] ?? 1;
 
-  const openMin = parseMinutes(config.shop.openTime) ?? 10 * 60 + 30;
-  const closeMin = parseMinutes(config.shop.closeTime) ?? 20 * 60 + 30;
+  const openMin = parseMinutes(config.shop.openTime) ?? 9 * 60;
+  const closeMin = parseMinutes(config.shop.closeTime) ?? 20 * 60;
   const currentMin = hour * 60 + minute;
 
   const isClosedDay = config.shop.closedDays.includes(weekday);

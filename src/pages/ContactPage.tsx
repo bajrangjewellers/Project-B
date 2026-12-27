@@ -19,6 +19,7 @@ import {
   buildTelUrl,
   buildWhatsAppUrl,
   cleanPhoneDigits,
+  DEFAULT_SHOP_DETAILS,
   formatINR,
 } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
@@ -35,6 +36,7 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
   const [contact, setContact] = useState('');
   const [topicIndex, setTopicIndex] = useState<number | null>(null);
   const [enquiry, setEnquiry] = useState('');
+  const [website, setWebsite] = useState('');
   const [quickReplyIndex, setQuickReplyIndex] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formNotice, setFormNotice] = useState<
@@ -50,12 +52,12 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
       ? t.contact.quickReplies[quickReplyIndex] ?? enquiry
       : enquiry;
 
-  const whatsappNumber = shop?.whatsappNumber ?? '[NUMBER]';
-  const phone = shop?.phone ?? '[NUMBER]';
-  const address = shop?.address ?? '[ADDRESS]';
-  const hours = shop?.hoursText ?? '[HOURS]';
+  const whatsappNumber = shop?.whatsappNumber ?? DEFAULT_SHOP_DETAILS.whatsappNumber;
+  const phone = shop?.phone ?? DEFAULT_SHOP_DETAILS.phone;
+  const address = shop?.address ?? DEFAULT_SHOP_DETAILS.address;
+  const hours = shop?.hoursText ?? DEFAULT_SHOP_DETAILS.hoursText;
   const hasPhone = cleanPhoneDigits(phone).length > 0;
-  const mapUrl = buildMapSearchUrl(address, shop?.mapUrl);
+  const mapUrl = buildMapSearchUrl(address, shop?.mapUrl ?? DEFAULT_SHOP_DETAILS.mapUrl);
   const isOpen = Boolean(shop?.status.isOpen);
   const istTime = shop?.status.istTime ?? '';
 
@@ -83,6 +85,7 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
         topic: activeTopic,
         message: activeEnquiry.trim(),
         lang,
+        website,
       });
       setFormNotice({ type: 'ok', key: 'saved' });
     } catch (err) {
@@ -504,6 +507,20 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
                   </div>
                 )}
 
+                {/* Hidden honeypot field against spam bots */}
+                <div aria-hidden="true" className="hidden">
+                  <label htmlFor="enquiry-website">Website</label>
+                  <input
+                    id="enquiry-website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                  />
+                </div>
+
                 <button
                   id="contact-wa-send"
                   type="submit"
@@ -513,22 +530,21 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
                   <WhatsAppIcon className="h-4.5 w-4.5" />
                   <span>{submitting ? t.contact.sending : t.contact.sendWa}</span>
                 </button>
+
+                <p className="text-center text-[11px] text-[#CBB6AB]/72">
+                  {t.privacy.formNote}{' '}
+                  <Link
+                    to="/privacy"
+                    className="underline underline-offset-2 text-[#DFC17F] hover:text-[#F0DCAC]"
+                  >
+                    {t.privacy.linkLabel}
+                  </Link>
+                </p>
               </form>
             </GlassCard>
           </section>
         </div>
       </div>
-
-      {/* Floating Bottom-Right WhatsApp Action Bubble */}
-      <a
-        href={waHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={t.contact.sendWa}
-        className="fixed right-5 bottom-5 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] text-[#091A10] shadow-[0_10px_28px_rgba(37,211,102,0.4)] transition hover:scale-105 hover:bg-[#2AE06E]"
-      >
-        <WhatsAppIcon className="h-5.5 w-5.5" />
-      </a>
     </>
   );
 }

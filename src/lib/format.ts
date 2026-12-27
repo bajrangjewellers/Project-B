@@ -62,23 +62,51 @@ export function buildTelUrl(rawNumber: string): string {
   return `tel:+${digits}`;
 }
 
+export const DEFAULT_SHOP_DETAILS = {
+  name: 'Bajrang Jewellers',
+  address: 'Main Road, near State Bank, Tentigaon, Mant, Mathura, Uttar Pradesh 281202, India',
+  phone: '+91 97206 20111',
+  whatsappNumber: '919720620111',
+  hoursText: 'Daily: 9:00 AM – 8:00 PM',
+  mapUrl: 'https://maps.app.goo.gl/b97t55QPfgMKsGjt5',
+  lat: 27.727904,
+  lng: 77.7369161,
+} as const;
+
 export function buildMapSearchUrl(address: string, customUrl?: string): string {
   if (customUrl && /^https?:\/\//i.test(customUrl)) return customUrl;
   const query =
-    !address || address === '[ADDRESS]' ? 'Bajrang Jewellers India' : `Bajrang Jewellers, ${address}`;
+    !address || address === '[ADDRESS]'
+      ? `${DEFAULT_SHOP_DETAILS.name}, ${DEFAULT_SHOP_DETAILS.address}`
+      : `Bajrang Jewellers, ${address}`;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
-export function buildMapEmbedUrl(address: string, customEmbedUrl?: string): string | null {
+export function buildMapEmbedUrl(
+  address: string,
+  customEmbedUrl?: string,
+  lat?: number,
+  lng?: number,
+): string | null {
   if (
     customEmbedUrl &&
     /^https:\/\/(www\.)?(google\.com|maps\.google\.com)\/maps(\/embed|\?)/i.test(customEmbedUrl)
   ) {
     return customEmbedUrl;
   }
+  if (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng)
+  ) {
+    return `https://maps.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
+  }
   const cleanAddress = address.trim();
   if (!cleanAddress || cleanAddress === '[ADDRESS]') {
-    return null;
+    return `https://maps.google.com/maps?q=${encodeURIComponent(
+      `${DEFAULT_SHOP_DETAILS.lat},${DEFAULT_SHOP_DETAILS.lng}`,
+    )}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
   }
   return `https://maps.google.com/maps?q=${encodeURIComponent(
     `Bajrang Jewellers, ${cleanAddress}`,

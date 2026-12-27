@@ -55,6 +55,8 @@ export interface ShopInfo {
   hoursText: string;
   mapUrl: string;
   mapEmbedUrl?: string;
+  lat?: number;
+  lng?: number;
   hasCustomLogo?: boolean;
   status: {
     isOpen: boolean;

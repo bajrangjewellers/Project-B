@@ -5,7 +5,7 @@ import { GlassCard } from '../components/GlassCard';
 import { PageMeta } from '../components/PageMeta';
 import { ProductCard } from '../components/ProductCard';
 import { QuickViewModal } from '../components/QuickViewModal';
-import { formatINR } from '../lib/format';
+import { DEFAULT_SHOP_DETAILS, formatINR } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { ProductItem, RatesSnapshot, ShopInfo } from '../types';
 
@@ -19,7 +19,7 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
   const { t } = useLanguage();
   const [selected, setSelected] = useState<ProductItem | null>(null);
 
-  const whatsappNumber = shop?.whatsappNumber ?? '[NUMBER]';
+  const whatsappNumber = shop?.whatsappNumber ?? DEFAULT_SHOP_DETAILS.whatsappNumber;
   const carouselProducts = products.slice(0, 6);
 
   const sourceTag = !rates
@@ -36,10 +36,7 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
 
   return (
     <>
-      <PageMeta
-        title={`${t.brandName} — ${t.brandTagline}`}
-        description={t.home.heroSub}
-      />
+      <PageMeta title={t.home.pageTitle} description={t.home.metaDesc} />
 
       {/* 1. Full-Bleed Editorial Hero with Blurred Signature Jewel Backdrop */}
       <section className="relative flex min-h-[70vh] sm:min-h-[76vh] lg:min-h-[82vh] items-center justify-center overflow-hidden px-4 pt-12 pb-16 sm:px-6 sm:pt-16 sm:pb-20">
@@ -58,8 +55,12 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
             }}
           >
             <img
-              src="/images/hero-necklace.jpg"
+              src="/images/hero-necklace.webp"
               alt=""
+              width={1000}
+              height={750}
+              fetchPriority="high"
+              decoding="async"
               aria-hidden="true"
               className="h-full w-full object-cover object-center scale-105 blur-[18px] sm:blur-[24px] brightness-[1.02] saturate-[1.32] contrast-[1.14] opacity-90"
             />
@@ -152,10 +153,10 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
         <div className="mt-10 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {(
             [
-              { key: 'rings', img: '/images/ring-solitaire.jpg' },
-              { key: 'necklaces', img: '/images/necklace-choker.jpg' },
-              { key: 'earrings', img: '/images/earrings-jhumka.jpg' },
-              { key: 'bangles', img: '/images/bangles-kada.jpg' },
+              { key: 'rings', img: '/images/ring-solitaire.webp' },
+              { key: 'necklaces', img: '/images/necklace-choker.webp' },
+              { key: 'earrings', img: '/images/earrings-jhumka.webp' },
+              { key: 'bangles', img: '/images/bangles-kada.webp' },
             ] as const
           ).map((cat) => (
             <Link
@@ -167,6 +168,8 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
                 <img
                   src={cat.img}
                   alt={t.categories[cat.key]}
+                  width={750}
+                  height={1000}
                   loading="lazy"
                   decoding="async"
                   className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
@@ -189,8 +192,10 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
       <section className="mt-8 grid lg:grid-cols-2">
         <div className="aspect-[4/3] w-full overflow-hidden bg-[#140505] lg:aspect-auto lg:min-h-[560px]">
           <img
-            src="/images/workshop-artisan.jpg"
+            src="/images/workshop-artisan.webp"
             alt={t.home.workshopAlt}
+            width={750}
+            height={1000}
             loading="lazy"
             decoding="async"
             className="h-full w-full object-cover"
