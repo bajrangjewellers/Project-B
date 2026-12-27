@@ -1,0 +1,262 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-deep: #1C0808;
+  --color-surface: #321516;
+  --color-surface-elevated: #3E1A1B;
+  --color-gold: #D6B876;
+  --color-gold-soft: #E5CD96;
+  --color-gold-muted: #A98E56;
+  --color-ivory: #EAD9D0;
+  --color-ivory-muted: #CBB6AB;
+  --color-whatsapp: #25D366;
+  --color-whatsapp-dark: #1DA851;
+
+  --font-display: "Bodoni Moda", "Noto Sans Devanagari", Georgia, serif;
+  --font-body: "Manrope", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: #1C0808;
+    color: #EAD9D0;
+    font-family: "Manrope", "Noto Sans Devanagari", system-ui, sans-serif;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html[lang="hi"] {
+    font-family: "Noto Sans Devanagari", "Manrope", system-ui, sans-serif;
+  }
+
+  body {
+    min-height: 100vh;
+    overflow-x: hidden;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(114, 34, 36, 0.14), transparent 44%),
+      radial-gradient(circle at 86% 26%, rgba(84, 24, 26, 0.12), transparent 42%),
+      #1C0808;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: "Bodoni Moda", "Noto Sans Devanagari", Georgia, serif;
+  }
+
+  :focus-visible {
+    outline: 2px solid #D6B876;
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Component classes placed inside @layer components so Tailwind utilities
+ * (absolute, fixed, sticky, spacing, etc.) ALWAYS override cleanly.
+ */
+@layer components {
+  .glass-panel {
+    position: relative;
+    background: linear-gradient(155deg, rgba(58, 24, 25, 0.72), rgba(34, 11, 12, 0.78));
+    backdrop-filter: blur(18px) saturate(135%);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    border: 1px solid rgba(214, 184, 118, 0.24);
+    box-shadow:
+      0 20px 50px rgba(0, 0, 0, 0.42),
+      0 0 38px rgba(214, 184, 118, 0.075),
+      inset 0 1px 0 rgba(234, 217, 208, 0.12);
+  }
+
+  .glass-nav {
+    background: linear-gradient(180deg, rgba(36, 12, 13, 0.96) 0%, rgba(22, 6, 7, 0.98) 100%);
+    backdrop-filter: blur(28px) saturate(145%);
+    -webkit-backdrop-filter: blur(28px) saturate(145%);
+    border: 1px solid rgba(214, 184, 118, 0.28);
+    box-shadow:
+      0 14px 40px rgba(0, 0, 0, 0.56),
+      0 0 28px rgba(214, 184, 118, 0.08),
+      inset 0 1px 0 rgba(234, 217, 208, 0.14);
+  }
+
+  .font-numeric {
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .glass-rate-pill {
+    background: rgba(24, 7, 7, 0.62);
+    border: 1px solid rgba(214, 184, 118, 0.22);
+    box-shadow: inset 0 1px 0 rgba(234, 217, 208, 0.08);
+  }
+
+  .glass-pill {
+    background: rgba(50, 21, 22, 0.68);
+    backdrop-filter: blur(14px) saturate(130%);
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    border: 1px solid rgba(214, 184, 118, 0.24);
+    box-shadow: 0 0 18px rgba(214, 184, 118, 0.06), inset 0 1px 0 rgba(234, 217, 208, 0.1);
+  }
+
+  .glass-caption {
+    background: linear-gradient(180deg, rgba(28, 8, 8, 0.56) 0%, rgba(44, 16, 17, 0.88) 100%);
+    backdrop-filter: blur(14px) saturate(135%);
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+    border-top: 1px solid rgba(214, 184, 118, 0.22);
+  }
+
+  /* isolation: isolate prevents ::before glow from sinking behind parent backgrounds */
+  .gold-halo {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .gold-halo::before {
+    content: "";
+    position: absolute;
+    inset: -14px;
+    border-radius: inherit;
+    background: radial-gradient(circle, rgba(214, 184, 118, 0.16) 0%, rgba(214, 184, 118, 0) 68%);
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .btn-gold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #E2C686 0%, #D6B876 55%, #C19D54 100%);
+    color: #1C0808;
+    font-weight: 600;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    box-shadow: 0 8px 24px rgba(214, 184, 118, 0.22);
+  }
+
+  .btn-gold:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px rgba(214, 184, 118, 0.3);
+  }
+
+  .btn-gold:active {
+    transform: translateY(0);
+  }
+
+  .btn-outline-gold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(214, 184, 118, 0.42);
+    background: rgba(50, 21, 22, 0.48);
+    color: #EAD9D0;
+    font-weight: 500;
+    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .btn-outline-gold:hover {
+    border-color: #D6B876;
+    background: rgba(214, 184, 118, 0.12);
+    transform: translateY(-1px);
+  }
+
+  /* WhatsApp green reserved strictly for WhatsApp actions */
+  .btn-whatsapp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    background-color: #25D366;
+    color: #0D1F13;
+    font-weight: 700;
+    transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 10px 26px rgba(37, 211, 102, 0.22);
+  }
+
+  .btn-whatsapp:hover {
+    background-color: #2AE06E;
+    transform: translateY(-1px);
+    box-shadow: 0 14px 30px rgba(37, 211, 102, 0.3);
+  }
+
+  .btn-whatsapp:active {
+    transform: translateY(0);
+  }
+
+  .gold-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(214, 184, 118, 0.45) 50%, transparent 100%);
+  }
+
+  /* Hide scrollbars cleanly on mobile rate strip */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/*
+ * Hindi (Devanagari) Typography Fix:
+ * Wide letter-spacing breaks Devanagari conjuncts & detaches matras (e.g. कलेक्शन -> क ले क् श न).
+ * Explicitly override all Tailwind tracking-* utilities when html[lang="hi"].
+ */
+html[lang="hi"] .font-display,
+html[lang="hi"] h1,
+html[lang="hi"] h2,
+html[lang="hi"] h3,
+html[lang="hi"] [class*="tracking-"] {
+  font-family: "Noto Sans Devanagari", "Manrope", system-ui, sans-serif;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+@keyframes bj-page-enter {
+  from {
+    opacity: 0.6;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bj-drawer-enter {
+  from {
+    opacity: 0.55;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-enter {
+  animation: bj-page-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.drawer-enter {
+  animation: bj-drawer-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .page-enter,
+  .drawer-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

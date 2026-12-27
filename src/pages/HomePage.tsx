@@ -1,0 +1,314 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
+import { GlassCard } from '../components/GlassCard';
+import { PageMeta } from '../components/PageMeta';
+import { ProductCard } from '../components/ProductCard';
+import { QuickViewModal } from '../components/QuickViewModal';
+import { formatINR } from '../lib/format';
+import { useLanguage } from '../lib/i18n';
+import type { ProductItem, RatesSnapshot, ShopInfo } from '../types';
+
+interface HomePageProps {
+  products: ProductItem[];
+  rates: RatesSnapshot | null;
+  shop: ShopInfo | null;
+}
+
+export function HomePage({ products, rates, shop }: HomePageProps) {
+  const { t } = useLanguage();
+  const [selected, setSelected] = useState<ProductItem | null>(null);
+
+  const whatsappNumber = shop?.whatsappNumber ?? '[NUMBER]';
+  const carouselProducts = products.slice(0, 6);
+
+  const sourceTag = !rates
+    ? ''
+    : rates.source === 'LIVE_SPOT'
+      ? t.rates.sourceLive
+      : rates.source === 'IBJA'
+        ? t.rates.sourceIbja
+        : rates.source === 'MANUAL'
+          ? t.rates.sourceManual
+          : rates.source === 'SAMPLE'
+            ? t.rates.sourceSample
+            : t.rates.sourceUnavailable;
+
+  return (
+    <>
+      <PageMeta
+        title={`${t.brandName} — ${t.brandTagline}`}
+        description={t.home.heroSub}
+      />
+
+      {/* 1. Full-Bleed Editorial Hero with Blurred Signature Jewel Backdrop */}
+      <section className="relative flex min-h-[70vh] sm:min-h-[76vh] lg:min-h-[82vh] items-center justify-center overflow-hidden px-4 pt-12 pb-16 sm:px-6 sm:pt-16 sm:pb-20">
+        {/* Blurred hero backdrop */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+        >
+          <div
+            className="relative h-[88%] w-[92%] max-w-[620px] sm:w-[72%] lg:max-w-[680px]"
+            style={{
+              WebkitMaskImage:
+                'radial-gradient(ellipse 68% 72% at 50% 48%, rgba(0,0,0,0.95) 26%, rgba(0,0,0,0.45) 56%, transparent 80%)',
+              maskImage:
+                'radial-gradient(ellipse 68% 72% at 50% 48%, rgba(0,0,0,0.95) 26%, rgba(0,0,0,0.45) 56%, transparent 80%)',
+            }}
+          >
+            <img
+              src="/images/hero-necklace.jpg"
+              alt=""
+              aria-hidden="true"
+              className="h-full w-full object-cover object-center scale-105 blur-[18px] sm:blur-[24px] brightness-[1.02] saturate-[1.32] contrast-[1.14] opacity-90"
+            />
+          </div>
+          <div className="absolute inset-0 bg-gradient-to-b from-[#1C0808]/45 via-transparent to-[#1C0808]" />
+        </div>
+
+        <div className="relative z-10 mx-auto max-w-4xl text-center">
+          <p className="text-[11px] font-normal uppercase tracking-[0.36em] text-[#EAD9D0]/86 sm:text-xs">
+            {t.home.eyebrow}
+          </p>
+
+          <h1 className="font-display mt-6 text-[clamp(3rem,8.4vw,6.35rem)] font-normal leading-[1.01] tracking-[-0.015em] text-[#F4E9E3] drop-shadow-[0_4px_24px_rgba(0,0,0,0.4)]">
+            <span>{t.home.heroLine1} </span>
+            <em className="italic font-normal text-[#DFC17F]">{t.home.heroItalic}</em>
+            <br />
+            <span>{t.home.heroLine2}</span>
+          </h1>
+
+          <p className="mx-auto mt-7 max-w-lg text-[13.5px] font-light leading-relaxed text-[#E7D8D0]/86 sm:text-[15.5px]">
+            {t.home.heroSub}
+          </p>
+
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-3.5">
+            <Link
+              to="/collection"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#DFC17F] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#1C0808] transition hover:bg-[#EAD19A] sm:text-[12px]"
+            >
+              <span>{t.home.ctaExplore}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+            <Link
+              to="/calculator"
+              className="inline-flex items-center justify-center rounded-full border border-[#EAD9D0]/26 bg-[#1C0808]/45 px-6 py-2.5 text-xs font-medium uppercase tracking-[0.16em] text-[#EAD9D0]/92 backdrop-blur-sm transition hover:border-[#DFC17F]/65 hover:text-[#DFC17F] sm:text-[12px]"
+            >
+              <span>{t.home.ctaCalculate}</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. THE COLLECTION Horizontal Editorial Strip */}
+      <section className="py-12 sm:py-16">
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+          <h2 className="text-center text-2xl font-light uppercase tracking-[0.34em] text-[#EAD9D0] sm:text-3xl lg:text-[42px]">
+            {t.home.collectionHeading}
+          </h2>
+        </div>
+
+        <div className="mt-10 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-4 sm:scroll-px-6 lg:scroll-px-8">
+          <div className="mx-auto flex max-w-[1240px] gap-6 px-4 pb-4 sm:gap-7 sm:px-6 lg:px-8">
+            {carouselProducts.map((item, idx) => (
+              <ProductCard
+                key={item.id}
+                product={item}
+                whatsappNumber={whatsappNumber}
+                onQuickView={setSelected}
+                index={idx}
+                variant="carousel"
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-7 text-center">
+          <Link
+            to="/collection"
+            className="inline-flex items-center gap-2 rounded-full border border-[#EAD9D0]/22 px-6 py-2.5 text-[11px] font-medium uppercase tracking-[0.2em] text-[#EAD9D0]/88 transition hover:border-[#DFC17F] hover:text-[#DFC17F]"
+          >
+            <span>{t.home.viewAll}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </section>
+
+      {/* 2B. Shop by Category — Sharp-Corner Editorial 4-Column Row */}
+      <section className="mx-auto max-w-[1240px] px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+        <div className="text-center">
+          <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-[#DFC17F]">
+            {t.home.categoriesEyebrow}
+          </p>
+          <h2 className="font-display mt-3 text-3xl font-normal text-[#F4E9E3] sm:text-4xl lg:text-5xl">
+            {t.home.categoriesHeading}
+          </h2>
+          <p className="mx-auto mt-3 max-w-md text-xs font-light text-[#CBB6AB]/82 sm:text-sm">
+            {t.home.categoriesHint}
+          </p>
+        </div>
+
+        <div className="mt-10 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+          {(
+            [
+              { key: 'rings', img: '/images/ring-solitaire.jpg' },
+              { key: 'necklaces', img: '/images/necklace-choker.jpg' },
+              { key: 'earrings', img: '/images/earrings-jhumka.jpg' },
+              { key: 'bangles', img: '/images/bangles-kada.jpg' },
+            ] as const
+          ).map((cat) => (
+            <Link
+              key={cat.key}
+              to={`/collection?category=${cat.key}`}
+              className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFC17F]"
+            >
+              <div className="aspect-[4/5] w-full overflow-hidden rounded-none bg-[#0E0404]">
+                <img
+                  src={cat.img}
+                  alt={t.categories[cat.key]}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                />
+              </div>
+              <div className="pt-3.5">
+                <h3 className="font-display text-xl font-normal text-[#F2E7E1] transition-colors group-hover:text-[#DFC17F] sm:text-2xl">
+                  {t.categories[cat.key]}
+                </h3>
+                <p className="mt-0.5 text-xs font-light text-[#CBB6AB]/75">
+                  {t.home.categoryCaptions[cat.key]}
+                </p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Full 50/50 Craftsmanship / Atelier Split Band */}
+      <section className="mt-8 grid lg:grid-cols-2">
+        <div className="aspect-[4/3] w-full overflow-hidden bg-[#140505] lg:aspect-auto lg:min-h-[560px]">
+          <img
+            src="/images/workshop-artisan.jpg"
+            alt={t.home.workshopAlt}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+        </div>
+
+        <div className="flex flex-col items-center justify-center bg-[#230B0C] px-6 py-16 sm:px-12 lg:py-20">
+          <div className="w-full max-w-md">
+            <p className="text-[10px] font-medium uppercase tracking-[0.28em] text-[#DFC17F]">
+              {t.home.atelierEyebrow}
+            </p>
+            <h2 className="font-display mt-2.5 text-3xl font-normal leading-tight text-[#F4E9E3] sm:text-4xl">
+              {t.home.atelierHeading}
+            </h2>
+            <p className="mt-2.5 text-xs font-light leading-relaxed text-[#CBB6AB]/85 sm:text-sm">
+              {t.home.atelierSub}
+            </p>
+          </div>
+
+          <GlassCard glow className="mt-7 w-full max-w-md p-7 sm:p-9">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-7">
+              <div>
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#CBB6AB]/65">
+                  {t.home.craftCard.leadLabel}
+                </dt>
+                <dd className="font-display mt-1.5 text-[15px] font-medium text-[#EAD9D0] font-numeric">
+                  {t.home.craftCard.leadValue}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#CBB6AB]/65">
+                  {t.home.craftCard.depositLabel}
+                </dt>
+                <dd className="font-display mt-1.5 text-lg font-medium text-[#EAD9D0] font-numeric whitespace-nowrap">
+                  {t.home.craftCard.depositValue}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#CBB6AB]/65">
+                  {t.home.craftCard.metalsLabel}
+                </dt>
+                <dd className="font-display mt-1.5 text-lg font-medium text-[#EAD9D0] whitespace-nowrap">
+                  {t.home.craftCard.metalsValue}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#CBB6AB]/65">
+                  {t.home.craftCard.includesLabel}
+                </dt>
+                <dd className="font-display mt-1.5 text-lg font-medium text-[#EAD9D0] whitespace-nowrap">
+                  {t.home.craftCard.includesValue}
+                </dd>
+              </div>
+            </dl>
+
+            {rates && (
+              <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-[#D6B876]/18 pt-5 text-[11px] text-[#CBB6AB] font-numeric">
+                <span>
+                  22K <strong className="text-[#EAD9D0]">{formatINR(rates.gold22kPerGram)}</strong>
+                  {t.rates.perGram}
+                </span>
+                <span>
+                  20K <strong className="text-[#EAD9D0]">{formatINR(rates.gold20kPerGram)}</strong>
+                  {t.rates.perGram}
+                </span>
+                <span>
+                  18K <strong className="text-[#EAD9D0]">{formatINR(rates.gold18kPerGram)}</strong>
+                  {t.rates.perGram}
+                </span>
+                <span className="rounded-full border border-[#DFC17F]/35 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#DFC17F]">
+                  {sourceTag}
+                </span>
+              </div>
+            )}
+          </GlassCard>
+        </div>
+      </section>
+
+      {/* Store promises */}
+      <section className="mx-auto max-w-[1240px] px-4 pt-16 sm:px-6 sm:pt-20 lg:px-8">
+        <p className="text-center text-[10px] font-medium uppercase tracking-[0.3em] text-[#DFC17F]">
+          {t.home.promisesEyebrow}
+        </p>
+        <div className="mt-8 grid gap-5 md:grid-cols-3">
+          {t.home.promises.map((item, idx) => (
+            <div
+              key={item.title}
+              className="rounded-2xl border border-[#D6B876]/18 bg-[#220B0C]/65 p-7"
+            >
+              <span className="text-[11px] font-semibold tracking-[0.2em] text-[#DFC17F]/75 font-numeric">
+                0{idx + 1}
+              </span>
+              <h3 className="font-display mt-3 text-2xl font-normal text-[#F4E9E3]">
+                {item.title}
+              </h3>
+              <p className="mt-2.5 text-xs font-light leading-relaxed text-[#CBB6AB]/82 sm:text-[13px]">
+                {item.body}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. Centered Italic Pull Quote */}
+      <section className="mx-auto max-w-2xl px-6 py-20 text-center sm:py-24">
+        <blockquote className="font-display italic text-2xl font-normal leading-snug text-[#EAD9D0] sm:text-4xl">
+          {t.home.quote}
+        </blockquote>
+        <p className="mt-6 text-[10px] font-semibold uppercase tracking-[0.28em] text-[#CBB6AB]/72">
+          {t.home.quoteAttr}
+        </p>
+      </section>
+
+      <QuickViewModal
+        product={selected}
+        whatsappNumber={whatsappNumber}
+        onClose={() => setSelected(null)}
+      />
+    </>
+  );
+}
