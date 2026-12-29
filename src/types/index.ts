@@ -4,6 +4,8 @@ export type ProductCategory = 'rings' | 'necklaces' | 'earrings' | 'bangles';
 
 export type CaratKey = '24K' | '22K' | '20K' | '18K';
 
+export type MetalKey = 'gold' | 'silver';
+
 export interface ProductItem {
   id: string;
   code: string;
@@ -28,8 +30,7 @@ export interface RatesSnapshot {
   gold20kBasePerGram?: number | null;
   gold18kBasePerGram?: number | null;
   silverBasePerGram?: number | null;
-  source: 'SAMPLE' | 'IBJA' | 'LIVE_SPOT' | 'MANUAL' | 'UNAVAILABLE';
-  isSample: boolean;
+  source: 'IBJA' | 'LIVE_SPOT' | 'MANUAL' | 'UNAVAILABLE';
   isLiveSpot?: boolean;
   isManualOverride: boolean;
   isOld: boolean;
@@ -71,46 +72,15 @@ export interface ShopInfo {
 export interface CalculateResponse {
   unavailable: boolean;
   reason?: string;
-  carat: CaratKey;
+  metal: MetalKey;
+  carat: CaratKey | '999';
   grams: number;
+  ratePerGram?: number;
   estimatedValue?: number;
-  isSample?: boolean;
+  includesMakingAndGst?: boolean;
   isOld?: boolean;
   source: string;
   rateDate?: string | null;
   lastUpdated?: string | null;
-}
-
-export interface RateSettings {
-  premium_24k_per_gram: number;
-  premium_22k_per_gram: number;
-  premium_18k_per_gram: number;
-  premium_silver_per_gram: number;
-  manual_override_enabled: boolean;
-  manual_24k_per_gram: number | null;
-  manual_22k_per_gram: number | null;
-  manual_18k_per_gram: number | null;
-  manual_silver_per_gram: number | null;
-  manual_note: string | null;
-  updated_at: string;
-}
-
-export interface FetchLogEntry {
-  id: number;
-  trigger_source: string;
-  status: string;
-  http_status: number | null;
-  message: string | null;
-  records_saved: number;
-  created_at: string;
-}
-
-export interface EnquiryEntry {
-  id: number;
-  name: string;
-  contact: string;
-  topic: string | null;
-  message: string;
-  lang: string;
-  created_at: string;
+  marketUpdatedAt?: string | null;
 }

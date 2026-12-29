@@ -1,43 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
-  bumpSessionEpoch,
-  createRateLimiter,
-  createSessionToken,
-  verifySessionToken,
-} from '../server/auth.js';
-import { parseUploadedImageDataUrl } from '../server/db.js';
+import { createRateLimiter, safeCompareSecrets } from '../server/auth.js';
 import { ibjaDateToIso } from '../server/services/ibja.js';
 import { evaluateStaleness } from '../server/services/rates.js';
+import {
+  buildSanityQueryUrl,
+  normalizeSanityResponse,
+  sanitizeSanityImageUrl,
+} from '../server/services/sanity.js';
 import { getShopStatus } from '../server/services/shopStatus.js';
-
-function runVerifyPasswordSubprocess(
-  envPassword: string,
-  candidates: unknown[],
-): boolean[] {
-  const script = `
-    import { verifyAdminPassword } from './server/auth.ts';
-    const inputs = JSON.parse(process.argv[1]);
-    const results = [];
-    for (const c of inputs) {
-      const p = verifyAdminPassword(c);
-      if (!(p instanceof Promise)) throw new Error('verifyAdminPassword must return a Promise');
-      results.push(await p);
-    }
-    console.log(JSON.stringify(results));
-  `;
-  const stdout = execFileSync(
-    process.execPath,
-    ['--import', 'tsx', '--input-type=module', '-e', script, JSON.stringify(candidates)],
-    {
-      cwd: process.cwd(),
-      env: { ...process.env, ADMIN_PASSWORD: envPassword },
-      encoding: 'utf8',
-    },
-  );
-  return JSON.parse(stdout.trim()) as boolean[];
-}
 
 test('ibjaDateToIso rejects impossible calendar dates and accepts valid leap years', () => {
   assert.equal(ibjaDateToIso('32/13/2026'), null);
@@ -50,7 +22,6 @@ test('ibjaDateToIso rejects impossible calendar dates and accepts valid leap yea
 });
 
 test('evaluateStaleness treats invalid fetchedAt timestamps (NaN age) as stale', () => {
-  // Wednesday 2026-12-23 10:00 UTC (3:30 PM IST)
   const wednesday = new Date('2026-12-23T10:00:00Z');
   const invalidSameDay = evaluateStaleness('2026-12-23', 'not-a-timestamp', wednesday);
   assert.equal(invalidSameDay.isOld, true);
@@ -59,44 +30,28 @@ test('evaluateStaleness treats invalid fetchedAt timestamps (NaN age) as stale',
   assert.equal(invalidPrevDay.isOverDayOldOnTradingDay, true);
 });
 
-test('verifyAdminPassword rejects .env.example placeholder and verifies asynchronously', () => {
-  const placeholderResults = runVerifyPasswordSubprocess('change_me_to_a_strong_password', [
-    'change_me_to_a_strong_password',
-    'anything',
-  ]);
-  assert.deepEqual(placeholderResults, [false, false]);
-
-  const strongPassword = 'RealStrongTestPassword!99';
-  const results = runVerifyPasswordSubprocess(strongPassword, [
-    strongPassword,
-    'wrong-password',
-    '',
-    12345,
-    'x'.repeat(257),
-  ]);
-  assert.deepEqual(results, [true, false, false, false, false]);
+test('safeCompareSecrets compares matching and non-matching secrets cleanly', () => {
+  assert.equal(safeCompareSecrets('super-secret-value-123456', 'super-secret-value-123456'), true);
+  assert.equal(safeCompareSecrets('super-secret-value-123456', 'short'), false);
+  assert.equal(safeCompareSecrets('', 'super-secret-value-123456'), false);
+  assert.equal(safeCompareSecrets(undefined, 'super-secret-value-123456'), false);
 });
 
 test('createRateLimiter preserves active lockouts under saturation and supports reset', async () => {
   const limiter = createRateLimiter({ windowMs: 60_000, max: 2, maxKeys: 2 });
 
-  // Fill and block IP A
   assert.equal(limiter('ip-a'), true);
   assert.equal(limiter('ip-a'), true);
   assert.equal(limiter('ip-a'), false);
-
-  // Fill slot 2 with active IP B
   assert.equal(limiter('ip-b'), true);
 
   // Saturation: new IP C receives fail-safe backoff without evicting blocked IP A
   assert.equal(limiter('ip-c'), false);
   assert.equal(limiter('ip-a'), false);
 
-  // Resetting IP A clears its lockout cleanly
   limiter.reset('ip-a');
   assert.equal(limiter('ip-a'), true);
 
-  // Expired entries are pruned cleanly so fresh keys succeed
   const shortLimiter = createRateLimiter({ windowMs: 20, max: 1, maxKeys: 1 });
   assert.equal(shortLimiter('old'), true);
   assert.equal(shortLimiter('blocked'), false);
@@ -104,44 +59,186 @@ test('createRateLimiter preserves active lockouts under saturation and supports 
   assert.equal(shortLimiter('fresh'), true);
 });
 
-test('session revocation epoch invalidates previously issued tokens', () => {
-  const token1 = createSessionToken();
-  assert.equal(verifySessionToken(token1), true);
-
-  bumpSessionEpoch();
-  assert.equal(verifySessionToken(token1), false);
-
-  const token2 = createSessionToken();
-  assert.equal(verifySessionToken(token2), true);
-  assert.equal(verifySessionToken('invalid.token'), false);
-});
-
 test('getShopStatus handles IST midnight cleanly without emitting hour 24', () => {
   // 2026-12-27T18:30:00Z == 2026-12-28 00:00 IST (midnight)
   const midnightIst = new Date('2026-12-27T18:30:00Z');
-  const status = getShopStatus(midnightIst);
-  assert.equal(status.isOpen, false);
+  assert.equal(getShopStatus(midnightIst).isOpen, false);
 
   // 2026-12-28T06:30:00Z == 2026-12-28 12:00 IST (open)
   const noonIst = new Date('2026-12-28T06:30:00Z');
   assert.equal(getShopStatus(noonIst).isOpen, true);
 });
 
-test('parseUploadedImageDataUrl enforces full 8-byte PNG magic header', () => {
-  const spoofedPng = Buffer.from([
-    0x89, 0x50, 0x4e, 0x47, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-  ]);
+test('buildSanityQueryUrl enforces strict SSRF-safe project/dataset/version validation', () => {
+  const valid = buildSanityQueryUrl(
+    {
+      configured: true,
+      projectId: 'abc123-xy',
+      dataset: 'production',
+      apiVersion: '2025-01-01',
+      readToken: '',
+      useCdn: true,
+      cacheTtlMs: 60_000,
+    },
+    '*[_type == "product"]',
+  );
+  assert.ok(valid !== null);
+  assert.equal(valid.hostname, 'abc123-xy.apicdn.sanity.io');
+  assert.equal(valid.pathname, '/v2025-01-01/data/query/production');
+
+  const apiHost = buildSanityQueryUrl(
+    {
+      configured: true,
+      projectId: 'abc123',
+      dataset: 'prod_1',
+      apiVersion: '2025-01-01',
+      readToken: 'tok',
+      useCdn: false,
+      cacheTtlMs: 60_000,
+    },
+    '*[_type == "product"]',
+  );
+  assert.ok(apiHost !== null);
+  assert.equal(apiHost.hostname, 'abc123.api.sanity.io');
+
   assert.equal(
-    parseUploadedImageDataUrl(`data:image/png;base64,${spoofedPng.toString('base64')}`),
+    buildSanityQueryUrl(
+      {
+        configured: true,
+        projectId: 'evil.com/path#',
+        dataset: 'production',
+        apiVersion: '2025-01-01',
+        readToken: '',
+        useCdn: true,
+        cacheTtlMs: 60_000,
+      },
+      '*',
+    ),
     null,
   );
-
-  const validHeaderPng = Buffer.from([
-    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
-  ]);
-  const parsed = parseUploadedImageDataUrl(
-    `data:image/png;base64,${validHeaderPng.toString('base64')}`,
+  assert.equal(
+    buildSanityQueryUrl(
+      {
+        configured: true,
+        projectId: 'abc123',
+        dataset: '../secret',
+        apiVersion: '2025-01-01',
+        readToken: '',
+        useCdn: true,
+        cacheTtlMs: 60_000,
+      },
+      '*',
+    ),
+    null,
   );
-  assert.ok(parsed !== null);
-  assert.equal(parsed.mime, 'image/png');
+  assert.equal(
+    buildSanityQueryUrl(
+      {
+        configured: true,
+        projectId: 'abc123',
+        dataset: 'production',
+        apiVersion: 'latest',
+        readToken: '',
+        useCdn: true,
+        cacheTtlMs: 60_000,
+      },
+      '*',
+    ),
+    null,
+  );
+});
+
+test('sanitizeSanityImageUrl allows only cdn.sanity.io/images or safe /images paths', () => {
+  assert.equal(
+    sanitizeSanityImageUrl('https://cdn.sanity.io/images/abc123/production/img-1200x900.webp'),
+    'https://cdn.sanity.io/images/abc123/production/img-1200x900.webp?auto=format&w=900&q=82',
+  );
+  assert.equal(
+    sanitizeSanityImageUrl('https://cdn.sanity.io/images/abc123/production/img.jpg?w=600'),
+    'https://cdn.sanity.io/images/abc123/production/img.jpg?w=600',
+  );
+  assert.equal(sanitizeSanityImageUrl('/images/hero-necklace.webp'), '/images/hero-necklace.webp');
+
+  assert.equal(sanitizeSanityImageUrl('https://evil.example/images/x.png'), null);
+  assert.equal(sanitizeSanityImageUrl('http://cdn.sanity.io/images/abc/prod/a.jpg'), null);
+  assert.equal(sanitizeSanityImageUrl('https://cdn.sanity.io:8443/images/abc/prod/a.jpg'), null);
+  assert.equal(sanitizeSanityImageUrl('https://user:pass@cdn.sanity.io/images/abc/prod/a.jpg'), null);
+  assert.equal(sanitizeSanityImageUrl('https://cdn.sanity.io/files/abc/prod/doc.pdf'), null);
+  assert.equal(sanitizeSanityImageUrl('/images/../etc/passwd'), null);
+  assert.equal(sanitizeSanityImageUrl('/images/%2e%2e/secret.png'), null);
+  assert.equal(sanitizeSanityImageUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeSanityImageUrl(`/images/${'a'.repeat(500)}.webp`), null);
+});
+
+test('normalizeSanityResponse keeps valid docs and drops malformed/unsafe entries', () => {
+  const valid = {
+    _id: 'prod-1',
+    code: 'bj-nk-901',
+    category: 'necklaces',
+    nameEn: 'Lakshmi Haar',
+    nameHi: 'लक्ष्मी हार',
+    purity: '22K',
+    approxWeightGrams: 42.5,
+    featured: true,
+    finishEn: 'Antique',
+    finishHi: 'एंटीक',
+    descriptionEn: 'Temple haar',
+    descriptionHi: 'टेम्पल हार',
+    imageUrl: 'https://cdn.sanity.io/images/abc123/production/haar.webp',
+  };
+  const badCategory = { ...valid, _id: 'prod-2', category: 'watches' };
+  const badPurity = { ...valid, _id: 'prod-3', purity: '14K' };
+  const badWeight = { ...valid, _id: 'prod-4', approxWeightGrams: -1 };
+  const badImage = { ...valid, _id: 'prod-5', imageUrl: 'https://evil.example/x.jpg', imagePath: '/images/../x.jpg' };
+  const badId = { ...valid, _id: 'bad/id' };
+
+  const normalized = normalizeSanityResponse([
+    valid,
+    badCategory,
+    badPurity,
+    badWeight,
+    badImage,
+    badId,
+    null,
+  ]);
+  assert.equal(normalized.length, 1);
+  assert.equal(normalized[0].id, 'prod-1');
+  assert.equal(normalized[0].code, 'BJ-NK-901');
+  assert.equal(normalized[0].featured, true);
+  assert.equal(
+    normalized[0].image,
+    'https://cdn.sanity.io/images/abc123/production/haar.webp?auto=format&w=900&q=82',
+  );
+});
+
+test('getPublicRatesSnapshot returns UNAVAILABLE (never fake SAMPLE rates) when live spot is disabled', () => {
+  const script = `
+    import { getPublicRatesSnapshot } from './server/services/rates.ts';
+    const snap = await getPublicRatesSnapshot();
+    console.log(JSON.stringify(snap));
+  `;
+  const stdout = execFileSync(
+    process.execPath,
+    ['--import', 'tsx', '--input-type=module', '-e', script],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        IBJA_API_KEY: '',
+        ENABLE_LIVE_SPOT_FALLBACK: 'false',
+        DB_HOST: '',
+      },
+      encoding: 'utf8',
+    },
+  );
+  const snap = JSON.parse(stdout.trim()) as Record<string, unknown>;
+  assert.equal(snap.source, 'UNAVAILABLE');
+  assert.equal(snap.gold24kPerGram, null);
+  assert.equal(snap.gold22kPerGram, null);
+  assert.equal(snap.gold20kPerGram, null);
+  assert.equal(snap.gold18kPerGram, null);
+  assert.equal(snap.silverPerGram, null);
+  assert.equal(snap.isOld, true);
+  assert.equal(snap.isOverDayOldOnTradingDay, true);
+  assert.equal('isSample' in snap, false);
 });

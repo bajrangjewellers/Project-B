@@ -9,7 +9,7 @@ import {
   type StoredRateRow,
 } from '../db.js';
 import { fetchIbjaRatesForDate, round2 } from './ibja.js';
-import { fetchLiveSpotRates } from './spot.js';
+import { fetchLiveSpotRates, validateMarketUpdatedAt } from './spot.js';
 
 export interface AdminRatesSnapshot {
   gold24kPerGram: number | null; // Purity 999
@@ -22,8 +22,7 @@ export interface AdminRatesSnapshot {
   gold20kBasePerGram: number | null;
   gold18kBasePerGram: number | null;
   silverBasePerGram: number | null;
-  source: 'SAMPLE' | 'IBJA' | 'LIVE_SPOT' | 'MANUAL' | 'UNAVAILABLE';
-  isSample: boolean;
+  source: 'IBJA' | 'LIVE_SPOT' | 'MANUAL' | 'UNAVAILABLE';
   isLiveSpot: boolean;
   isManualOverride: boolean;
   isOld: boolean; // True when last fetch failed or rate is stale
@@ -31,7 +30,7 @@ export interface AdminRatesSnapshot {
   lastFetchFailed: boolean;
   lastFetchMessage: string | null;
   rateDate: string | null; // YYYY-MM-DD
-  sessionLabel: string | null; // AM | PM | SPOT | MANUAL | SAMPLE
+  sessionLabel: string | null; // AM | PM | SPOT | MANUAL
   lastUpdated: string | null; // ISO timestamp
   marketUpdatedAt?: string | null; // Upstream market quote timestamp
   usdToInr?: number | null; // Live FX used for INR conversion
@@ -53,16 +52,9 @@ export type PublicRatesSnapshot = Omit<
   | 'ibjaConfigured'
 >;
 
-// Clearly labelled SAMPLE rates used ONLY when no live API or saved DB rate is reachable.
-const SAMPLE_RATES = {
-  gold24kPerGram: 12660,
-  gold22kPerGram: 11600,
-  gold20kPerGram: round2(12660 * (833 / 999)),
-  gold18kPerGram: 9500,
-  silverPerGram: 102,
-};
-
+const COLD_RETRY_COOLDOWN_MS = 5 * 1000;
 let spotAttemptedAtMs = 0;
+let spotLastFailedAtMs = 0;
 let spotInFlight: Promise<unknown> | null = null;
 
 /**
@@ -110,7 +102,7 @@ export function countTradingDaysSince(rateDateIso: string, now = new Date()): nu
 
 export function evaluateStaleness(
   rateDateIso: string | null,
-  fetchedAtIso: string | null,
+  freshnessTimestampIso: string | null,
   now = new Date(),
 ): { isOld: boolean; isOverDayOldOnTradingDay: boolean; tradingDayToday: boolean } {
   const tradingDayToday = isIstTradingDay(now);
@@ -119,8 +111,8 @@ export function evaluateStaleness(
   }
 
   const tradingDaysDiff = countTradingDaysSince(rateDateIso, now);
-  const rawAgeHours = fetchedAtIso
-    ? (now.getTime() - new Date(fetchedAtIso).getTime()) / (1000 * 60 * 60)
+  const rawAgeHours = freshnessTimestampIso
+    ? (now.getTime() - new Date(freshnessTimestampIso).getTime()) / (1000 * 60 * 60)
     : 999;
   const ageHours = Number.isFinite(rawAgeHours) ? rawAgeHours : 999;
 
@@ -142,10 +134,10 @@ function addPremium(base: number | null, premium: number): number | null {
 
 /**
  * Fetches live internet gold & silver spot rates and persists them to MySQL/memory.
- * Used when IBJA_API_KEY is not configured so the site fetches real-time prices automatically.
+ * Used when IBJA_API_KEY is not configured so the site serves real-time bullion rates automatically.
  */
 export async function refreshLiveSpotRates(
-  triggerSource: 'cron-cli' | 'cron-http' | 'admin-manual' | 'startup' | 'auto-refresh',
+  triggerSource: 'cron-cli' | 'cron-http' | 'startup' | 'auto-refresh',
 ): Promise<{
   ok: boolean;
   status: string;
@@ -195,6 +187,12 @@ export async function refreshLiveSpotRates(
       }
     }
 
+    if (result.ok && result.quote) {
+      spotLastFailedAtMs = 0;
+    } else {
+      spotLastFailedAtMs = Date.now();
+    }
+
     if (triggerSource !== 'auto-refresh' || result.ok) {
       await insertFetchLog({
         trigger_source: triggerSource,
@@ -213,9 +211,14 @@ export async function refreshLiveSpotRates(
     };
   };
 
-  spotInFlight = run().finally(() => {
-    spotInFlight = null;
-  });
+  spotInFlight = run()
+    .catch((err) => {
+      spotLastFailedAtMs = Date.now();
+      throw err;
+    })
+    .finally(() => {
+      spotInFlight = null;
+    });
 
   return spotInFlight as Promise<{
     ok: boolean;
@@ -233,23 +236,20 @@ export function ensureSpotRefreshIfDue(): void {
   if (spotInFlight) return;
   if (Date.now() - spotAttemptedAtMs < config.spot.cacheTtlMs) return;
   void refreshLiveSpotRates('auto-refresh').catch(() => {
-    // Failure already logged safely; keep last saved or SAMPLE rate
+    // Failure already logged safely; retain last saved rate or UNAVAILABLE
   });
 }
 
 async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot> {
-  ensureSpotRefreshIfDue();
-
-  const [rows, settings, lastLog] = await Promise.all([
+  let [rows, settings, lastLog] = await Promise.all([
     getLatestRatesByPurity(config.ibja.configured ? 'IBJA' : undefined),
     getRateSettings(),
     getLatestFetchLog(),
   ]);
 
   const tradingDayToday = isIstTradingDay(now);
-  const lastFetchFailed = lastLog?.status === 'error';
 
-  // 1. Manual override takes top priority if enabled by admin
+  // 1. Optional MySQL manual override takes top priority if enabled
   if (settings.manual_override_enabled) {
     const r24 = settings.manual_24k_per_gram;
     const r22 = settings.manual_22k_per_gram;
@@ -268,7 +268,6 @@ async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot>
       gold18kBasePerGram: r18 !== null ? round2(r18) : null,
       silverBasePerGram: rAg !== null ? round2(rAg) : null,
       source: 'MANUAL',
-      isSample: false,
       isLiveSpot: false,
       isManualOverride: true,
       isOld: false,
@@ -278,13 +277,37 @@ async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot>
       rateDate: settings.updated_at.slice(0, 10),
       sessionLabel: 'MANUAL',
       lastUpdated: settings.updated_at,
+      marketUpdatedAt: null,
+      usdToInr: null,
+      providerDetail: null,
       manualNote: settings.manual_note,
       tradingDayToday,
       ibjaConfigured: config.ibja.configured,
     };
   }
 
-  // 2. Saved rates from MySQL (prefer IBJA rows when IBJA_API_KEY is configured)
+  // On cold cache with live spot enabled, await the fetch so the first visitor gets real rates (never fake samples).
+  if (!config.ibja.configured && config.spot.enabled) {
+    if (rows.length === 0) {
+      if (spotInFlight || Date.now() - spotLastFailedAtMs >= COLD_RETRY_COOLDOWN_MS) {
+        try {
+          await refreshLiveSpotRates('auto-refresh');
+        } catch {
+          // Safe fallback to UNAVAILABLE below
+        }
+        [rows, lastLog] = await Promise.all([
+          getLatestRatesByPurity(undefined),
+          getLatestFetchLog(),
+        ]);
+      }
+    } else {
+      ensureSpotRefreshIfDue();
+    }
+  }
+
+  const lastFetchFailed = lastLog?.status === 'error';
+
+  // 2. Saved live rates from MySQL/memory (prefer IBJA rows when IBJA_API_KEY is configured)
   const usableRows = config.ibja.configured
     ? rows.filter((r) => r.source === 'IBJA')
     : rows;
@@ -298,7 +321,23 @@ async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot>
     const silverRow = p999 ?? usableRows.find((r) => r.silver_per_gram !== null);
 
     const isLiveSpot = primary.source === 'LIVE_SPOT';
-    const staleness = evaluateStaleness(primary.rate_date, primary.fetched_at, now);
+    const raw = (p999 ?? primary).raw_payload;
+    const marketUpdatedAt =
+      raw && raw.marketUpdatedAt !== undefined
+        ? validateMarketUpdatedAt(raw.marketUpdatedAt, now)
+        : null;
+    const usdToInr =
+      raw && typeof raw.usdToInr === 'number' && Number.isFinite(raw.usdToInr)
+        ? raw.usdToInr
+        : null;
+    const providerDetail =
+      raw && typeof raw.sourceDetail === 'string' ? raw.sourceDetail : null;
+
+    const staleness = evaluateStaleness(
+      primary.rate_date,
+      marketUpdatedAt ?? primary.fetched_at,
+      now,
+    );
 
     const base24 = p999 ? p999.gold_per_gram : null;
     const base22 = p916 ? p916.gold_per_gram : null;
@@ -315,15 +354,6 @@ async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot>
       settings.premium_24k_per_gram !== 0
         ? round2(settings.premium_24k_per_gram * (833 / 999))
         : 0;
-    const raw = (p999 ?? primary).raw_payload;
-    const marketUpdatedAt =
-      raw && typeof raw.marketUpdatedAt === 'string' ? raw.marketUpdatedAt : null;
-    const usdToInr =
-      raw && typeof raw.usdToInr === 'number' && Number.isFinite(raw.usdToInr)
-        ? raw.usdToInr
-        : null;
-    const providerDetail =
-      raw && typeof raw.sourceDetail === 'string' ? raw.sourceDetail : null;
 
     return {
       gold24kPerGram: addPremium(base24, settings.premium_24k_per_gram),
@@ -337,7 +367,6 @@ async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot>
       gold18kBasePerGram: base18,
       silverBasePerGram: baseAg,
       source: isLiveSpot ? 'LIVE_SPOT' : 'IBJA',
-      isSample: false,
       isLiveSpot,
       isManualOverride: false,
       isOld: staleness.isOld || (lastFetchFailed && !isLiveSpot),
@@ -356,41 +385,7 @@ async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot>
     };
   }
 
-  // 3. No IBJA key and live spot not reachable in current environment -> labelled SAMPLE
-  if (!config.ibja.configured) {
-    const samplePremium20 =
-      settings.premium_24k_per_gram !== 0
-        ? round2(settings.premium_24k_per_gram * (833 / 999))
-        : 0;
-    return {
-      gold24kPerGram: addPremium(SAMPLE_RATES.gold24kPerGram, settings.premium_24k_per_gram),
-      gold22kPerGram: addPremium(SAMPLE_RATES.gold22kPerGram, settings.premium_22k_per_gram),
-      gold20kPerGram: addPremium(SAMPLE_RATES.gold20kPerGram, samplePremium20),
-      gold18kPerGram: addPremium(SAMPLE_RATES.gold18kPerGram, settings.premium_18k_per_gram),
-      silverPerGram: addPremium(SAMPLE_RATES.silverPerGram, settings.premium_silver_per_gram),
-      gold24kBasePerGram: SAMPLE_RATES.gold24kPerGram,
-      gold22kBasePerGram: SAMPLE_RATES.gold22kPerGram,
-      gold20kBasePerGram: SAMPLE_RATES.gold20kPerGram,
-      gold18kBasePerGram: SAMPLE_RATES.gold18kPerGram,
-      silverBasePerGram: SAMPLE_RATES.silverPerGram,
-      source: 'SAMPLE',
-      isSample: true,
-      isLiveSpot: false,
-      isManualOverride: false,
-      isOld: false,
-      isOverDayOldOnTradingDay: false,
-      lastFetchFailed: false,
-      lastFetchMessage: lastFetchFailed ? (lastLog?.message ?? null) : 'Live spot unavailable offline — showing SAMPLE rates.',
-      rateDate: getIstTodayIso(now),
-      sessionLabel: 'SAMPLE',
-      lastUpdated: now.toISOString(),
-      manualNote: null,
-      tradingDayToday,
-      ibjaConfigured: false,
-    };
-  }
-
-  // IBJA key is configured but no rate snapshot has been saved yet.
+  // 3. No live rate available — NEVER serve fake/sample numbers.
   return {
     gold24kPerGram: null,
     gold22kPerGram: null,
@@ -403,19 +398,25 @@ async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot>
     gold18kBasePerGram: null,
     silverBasePerGram: null,
     source: 'UNAVAILABLE',
-    isSample: false,
     isLiveSpot: false,
     isManualOverride: false,
     isOld: true,
     isOverDayOldOnTradingDay: true,
     lastFetchFailed,
-    lastFetchMessage: lastLog?.message ?? 'No IBJA rates saved yet. Run the rate refresh job.',
+    lastFetchMessage:
+      lastLog?.message ??
+      (config.ibja.configured
+        ? 'No IBJA rates saved yet. Run the rate refresh job.'
+        : 'Live bullion rate is currently unavailable.'),
     rateDate: null,
     sessionLabel: null,
     lastUpdated: null,
+    marketUpdatedAt: null,
+    usdToInr: null,
+    providerDetail: null,
     manualNote: null,
     tradingDayToday,
-    ibjaConfigured: true,
+    ibjaConfigured: config.ibja.configured,
   };
 }
 
@@ -440,7 +441,7 @@ export async function getPublicRatesSnapshot(now = new Date()): Promise<PublicRa
 }
 
 export async function refreshRatesFromIbja(
-  triggerSource: 'cron-cli' | 'cron-http' | 'admin-manual' | 'startup',
+  triggerSource: 'cron-cli' | 'cron-http' | 'startup',
 ): Promise<{
   ok: boolean;
   status: string;

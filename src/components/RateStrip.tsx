@@ -15,19 +15,21 @@ export function RateStrip({ rates, loading }: RateStripProps) {
     ? ''
     : rates.source === 'LIVE_SPOT'
       ? t.rates.sourceLive
-      : rates.source === 'SAMPLE'
-        ? t.rates.sourceSample
-        : rates.source === 'IBJA'
-          ? t.rates.sourceIbja
-          : rates.source === 'MANUAL'
-            ? t.rates.sourceManual
-            : t.rates.sourceUnavailable;
+      : rates.source === 'IBJA'
+        ? t.rates.sourceIbja
+        : rates.source === 'MANUAL'
+          ? t.rates.sourceManual
+          : t.rates.sourceUnavailable;
 
-  const badgeTone = rates?.isOld
-    ? 'border-amber-400/50 bg-amber-500/18 text-amber-200'
-    : rates?.isLiveSpot
-      ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200'
-      : 'border-[#DFC17F]/45 bg-[#DFC17F]/14 text-[#E5CD96]';
+  const isUnavailable = rates?.source === 'UNAVAILABLE';
+
+  const badgeTone = isUnavailable
+    ? 'border-[#CBB6AB]/30 bg-[#2C1414]/70 text-[#CBB6AB]'
+    : rates?.isOld
+      ? 'border-amber-400/50 bg-amber-500/18 text-amber-200'
+      : rates?.isLiveSpot
+        ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200'
+        : 'border-[#DFC17F]/45 bg-[#DFC17F]/14 text-[#E5CD96]';
 
   const items = [
     { key: '24k', label: t.rates.label24k, dot: 'bg-[#DFC17F]', value: formatINR(rates?.gold24kPerGram) },
@@ -58,7 +60,7 @@ export function RateStrip({ rates, loading }: RateStripProps) {
         <span
           className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-1.5 lg:px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${badgeTone}`}
         >
-          {rates.isOld ? (
+          {isUnavailable ? null : rates.isOld ? (
             <AlertTriangle className="h-2.5 w-2.5" />
           ) : (
             rates.isLiveSpot && (
@@ -69,7 +71,7 @@ export function RateStrip({ rates, loading }: RateStripProps) {
             )
           )}
           {sourceLabel}
-          {rates.isOld && !rates.isSample && ` · ${t.rates.oldBadge}`}
+          {!isUnavailable && rates.isOld && ` · ${t.rates.oldBadge}`}
         </span>
       )}
 

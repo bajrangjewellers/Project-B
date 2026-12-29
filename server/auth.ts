@@ -2,18 +2,6 @@ import crypto from 'node:crypto';
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import { config } from './config.js';
 
-const COOKIE_NAME = 'bj_admin_session';
-const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
-const PROCESS_SALT = crypto.randomBytes(32);
-const SCRYPT_KEYLEN = 32;
-const SCRYPT_OPTIONS: crypto.ScryptOptions = { N: 16384, r: 8, p: 1 };
-
-const EXPECTED_PASSWORD_HASH: Buffer | null = config.admin.configured
-  ? crypto.scryptSync(config.admin.password, PROCESS_SALT, SCRYPT_KEYLEN, SCRYPT_OPTIONS)
-  : null;
-
-let sessionEpoch = 1;
-
 export type AsyncRouteHandler = (
   req: Request,
   res: Response,
@@ -65,138 +53,17 @@ export function createRateLimiter(options: {
   return check;
 }
 
-export const checkLoginRateLimit = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
-  max: 8,
-});
-
-export function resetLoginRateLimit(ip: string): void {
-  checkLoginRateLimit.reset(ip);
-}
-
-function scryptAsync(
-  password: string,
-  salt: Buffer,
-  keylen: number,
-  options: crypto.ScryptOptions,
-): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    crypto.scrypt(password, salt, keylen, options, (err, derivedKey) => {
-      if (err) reject(err);
-      else resolve(derivedKey);
-    });
-  });
-}
-
-export async function verifyAdminPassword(candidate: unknown): Promise<boolean> {
-  if (
-    !config.admin.configured ||
-    !EXPECTED_PASSWORD_HASH ||
-    typeof candidate !== 'string' ||
-    candidate.length === 0 ||
-    candidate.length > 256
-  ) {
-    return false;
-  }
-  const actual = await scryptAsync(candidate, PROCESS_SALT, SCRYPT_KEYLEN, SCRYPT_OPTIONS);
-  if (actual.length !== EXPECTED_PASSWORD_HASH.length) return false;
-  return crypto.timingSafeEqual(EXPECTED_PASSWORD_HASH, actual);
-}
-
-export function bumpSessionEpoch(): void {
-  sessionEpoch += 1;
-}
-
-export function getSessionEpoch(): number {
-  return sessionEpoch;
-}
-
-function signPayload(payloadB64: string): string {
-  return crypto
-    .createHmac('sha256', config.admin.sessionSecret)
-    .update(payloadB64)
-    .digest('base64url');
-}
-
-export function createSessionToken(): string {
-  const payload = JSON.stringify({
-    role: 'admin',
-    exp: Date.now() + SESSION_TTL_MS,
-    epoch: sessionEpoch,
-    nonce: crypto.randomBytes(12).toString('hex'),
-  });
-  const payloadB64 = Buffer.from(payload, 'utf8').toString('base64url');
-  const sig = signPayload(payloadB64);
-  return `${payloadB64}.${sig}`;
-}
-
-export function verifySessionToken(token: string | undefined): boolean {
-  if (!token || !token.includes('.')) return false;
-  const parts = token.split('.');
-  if (parts.length !== 2) return false;
-  const [payloadB64, sig] = parts;
-  const expectedSig = signPayload(payloadB64);
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expectedSig);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
-  try {
-    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
-      role?: unknown;
-      exp?: unknown;
-      epoch?: unknown;
-    };
-    return (
-      parsed.role === 'admin' &&
-      typeof parsed.exp === 'number' &&
-      Number.isFinite(parsed.exp) &&
-      parsed.exp > Date.now() &&
-      typeof parsed.epoch === 'number' &&
-      parsed.epoch === sessionEpoch
-    );
-  } catch {
-    return false;
-  }
-}
-
-export function parseCookie(header: string | undefined, name: string): string | undefined {
-  if (!header) return undefined;
-  for (const part of header.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx === -1) continue;
-    const k = part.slice(0, idx).trim();
-    if (k === name) {
-      try {
-        return decodeURIComponent(part.slice(idx + 1).trim());
-      } catch {
-        return undefined;
-      }
-    }
-  }
-  return undefined;
-}
-
-export function setSessionCookie(res: Response, token: string): void {
-  const parts = [
-    `${COOKIE_NAME}=${encodeURIComponent(token)}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`,
-  ];
-  if (config.isProduction) parts.push('Secure');
-  res.setHeader('Set-Cookie', parts.join('; '));
-}
-
-export function clearSessionCookie(res: Response): void {
-  const parts = [`${COOKIE_NAME}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
-  if (config.isProduction) parts.push('Secure');
-  res.setHeader('Set-Cookie', parts.join('; '));
-}
-
-export function isRequestAuthenticated(req: Request): boolean {
-  if (config.isProduction && !config.admin.sessionSecretConfigured) return false;
-  const token = parseCookie(req.headers.cookie, COOKIE_NAME);
-  return verifySessionToken(token);
+/**
+ * Constant-time secret comparison using SHA-256 digests so secret length is not leaked.
+ */
+export function safeCompareSecrets(
+  provided: string | undefined,
+  expected: string | undefined,
+): boolean {
+  if (!provided || !expected) return false;
+  const providedHash = crypto.createHash('sha256').update(provided.trim(), 'utf8').digest();
+  const expectedHash = crypto.createHash('sha256').update(expected, 'utf8').digest();
+  return crypto.timingSafeEqual(providedHash, expectedHash);
 }
 
 export function parseValidatedHost(raw: string | undefined): { host: string; hostname: string } | null {
@@ -258,13 +125,7 @@ export function verifySameOrigin(req: Request, res: Response, next: NextFunction
       return;
     }
   } else {
-    if (isRequestAuthenticated(req)) {
-      res.status(403).json({
-        error: 'csrf_origin_mismatch',
-        message: 'Missing Origin or Referer header on authenticated request.',
-      });
-      return;
-    }
+    // Allow non-browser clients calling public state-changing endpoints without Origin/Referer
     next();
     return;
   }
@@ -299,12 +160,4 @@ export function verifySameOrigin(req: Request, res: Response, next: NextFunction
   }
 
   res.status(403).json({ error: 'csrf_origin_mismatch', message: 'Cross-origin request blocked.' });
-}
-
-export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
-  if (!isRequestAuthenticated(req)) {
-    res.status(401).json({ error: 'unauthorized', message: 'Admin authentication required.' });
-    return;
-  }
-  next();
 }

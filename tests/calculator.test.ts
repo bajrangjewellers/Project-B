@@ -1,41 +1,85 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeGoldEstimate, validateCalculatorInput } from '../server/services/calculator.js';
+import {
+  computeGoldEstimate,
+  computeSilverEstimate,
+  validateCalculatorInput,
+} from '../server/services/calculator.js';
 import { ibjaDateToIso } from '../server/services/ibja.js';
 import { countTradingDaysSince, evaluateStaleness } from '../server/services/rates.js';
-import { buildSpotQuoteFromPerGram24k, deriveInrPerGramFromOz } from '../server/services/spot.js';
+import {
+  buildSpotQuoteFromPerGram24k,
+  deriveInrPerGramFromOz,
+  validateMarketUpdatedAt,
+} from '../server/services/spot.js';
 
-test('Calculator exact formula: 10 g of 22K at ₹11,600/g = ₹1,31,428', () => {
+test('Calculator exact gold formula: 10 g of 22K at ₹11,600/g = ₹1,31,428', () => {
   const result = computeGoldEstimate(10, 11600);
   assert.equal(result, 131428);
 });
 
-test('Calculator supports decimal weights and rounds to nearest rupee', () => {
+test('Calculator gold supports decimal weights and rounds to nearest rupee', () => {
   const result = computeGoldEstimate(2.5, 11600);
   assert.equal(result, Math.round(2.5 * 11600 * 1.10 * 1.03));
   assert.equal(Number.isInteger(result), true);
 });
 
-test('Calculator rejects zero, negative, empty, and non-numeric weights', () => {
+test('Calculator silver formula computes pure metal value without making charge or GST', () => {
+  assert.equal(computeSilverEstimate(100, 146.07), 14607);
+  assert.equal(computeSilverEstimate(12.5, 146.07), Math.round(12.5 * 146.07));
+});
+
+test('Calculator validates metal, carat, weight edges, scientific notation, and max bounds', () => {
+  // Invalid gold weights
   assert.equal(validateCalculatorInput('22K', 0).ok, false);
   assert.equal(validateCalculatorInput('22K', -5).ok, false);
   assert.equal(validateCalculatorInput('22K', '').ok, false);
+  assert.equal(validateCalculatorInput('22K', '   ').ok, false);
   assert.equal(validateCalculatorInput('22K', 'abc').ok, false);
   assert.equal(validateCalculatorInput('22K', '10abc').ok, false);
+  assert.equal(validateCalculatorInput('22K', '1e5').ok, false);
   assert.equal(validateCalculatorInput('22K', 'NaN').ok, false);
+  assert.equal(validateCalculatorInput('22K', 'Infinity').ok, false);
+  assert.equal(validateCalculatorInput('22K', 10001).ok, false);
+  assert.equal(validateCalculatorInput('22K', null).ok, false);
   assert.equal(validateCalculatorInput('14K', 10).ok, false);
+  assert.equal(validateCalculatorInput('22K', 10, 'platinum').ok, false);
 
-  const ok = validateCalculatorInput('22K', '10.25');
-  assert.equal(ok.ok, true);
-  if (ok.ok) {
-    assert.equal(ok.grams, 10.25);
-    assert.equal(ok.carat, '22K');
+  // Valid gold inputs
+  const okGold = validateCalculatorInput('22K', '10.25', 'gold');
+  assert.equal(okGold.ok, true);
+  if (okGold.ok) {
+    assert.equal(okGold.metal, 'gold');
+    assert.equal(okGold.grams, 10.25);
+    assert.equal(okGold.carat, '22K');
   }
   const ok20 = validateCalculatorInput('20K', '5.5');
   assert.equal(ok20.ok, true);
   if (ok20.ok) {
+    assert.equal(ok20.metal, 'gold');
     assert.equal(ok20.grams, 5.5);
     assert.equal(ok20.carat, '20K');
+  }
+
+  // Silver validation and max bounds (50,000 g)
+  const okSilver = validateCalculatorInput('999', '250.5', 'silver');
+  assert.equal(okSilver.ok, true);
+  if (okSilver.ok) {
+    assert.equal(okSilver.metal, 'silver');
+    assert.equal(okSilver.carat, '999');
+    assert.equal(okSilver.grams, 250.5);
+  }
+  const okSilverDefaultCarat = validateCalculatorInput(undefined, 50000, 'silver');
+  assert.equal(okSilverDefaultCarat.ok, true);
+  assert.equal(validateCalculatorInput('999', 50001, 'silver').ok, false);
+  assert.equal(validateCalculatorInput('22K', 100, 'silver').ok, false);
+  assert.equal(validateCalculatorInput('999', '1e4', 'silver').ok, false);
+
+  const overGold = validateCalculatorInput('22K', 10001, 'gold');
+  assert.equal(overGold.ok, false);
+  if (!overGold.ok) {
+    assert.ok(overGold.message.hi.includes('व्हाट्सऐप'));
+    assert.equal(overGold.message.hi.includes('WhatsApp'), false);
   }
 });
 
@@ -59,18 +103,23 @@ test('Staleness flags rates over 1 trading day old on a trading day', () => {
   assert.equal(fresh.isOld, false);
 });
 
-test('Live spot USD/oz conversion and 22K/20K/18K purity derivation', () => {
-  // Example: $3,635/oz at ₹92.87/USD with 1.15 India customs duty
+test('Live spot USD/oz conversion, purity derivation, and marketUpdatedAt validation', () => {
   const perGram24 = deriveInrPerGramFromOz(3635, 92.87, 1.15);
   assert.ok(perGram24 > 12000 && perGram24 < 13000, `Unexpected 24K/g: ${perGram24}`);
 
+  const sampleNow = new Date('2026-12-26T05:37:00Z');
   const sampleMarketTs = '2026-12-26T05:36:13Z';
+  assert.equal(validateMarketUpdatedAt(sampleMarketTs, sampleNow), '2026-12-26T05:36:13.000Z');
+  assert.equal(validateMarketUpdatedAt('not-a-date', sampleNow), null);
+  assert.equal(validateMarketUpdatedAt('2026-12-01T00:00:00Z', sampleNow), null); // > 7 days old
+  assert.equal(validateMarketUpdatedAt('2026-12-26T09:00:00Z', sampleNow), null); // > 1 hour in future
+
   const quote = buildSpotQuoteFromPerGram24k(
     12600,
     152.4,
     92.874,
     'gold-api.com/INR (duty ×1.15)',
-    new Date('2026-12-26T05:37:00Z'),
+    sampleNow,
     sampleMarketTs,
   );
   assert.ok(quote !== null);

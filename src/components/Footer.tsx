@@ -1,5 +1,4 @@
-import { Link, useLocation } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { BrandLogo } from './BrandLogo';
 import { LocationMapBand } from './LocationMapBand';
 import { buildTelUrl, DEFAULT_SHOP_DETAILS, localizeShopValue } from '../lib/format';
@@ -13,8 +12,6 @@ interface FooterProps {
 
 export function Footer({ shop, rates }: FooterProps) {
   const { lang, t } = useLanguage();
-  const { pathname } = useLocation();
-  const showMap = !pathname.startsWith('/admin');
   const address = localizeShopValue(
     shop?.address,
     DEFAULT_SHOP_DETAILS.address,
@@ -28,10 +25,11 @@ export function Footer({ shop, rates }: FooterProps) {
     lang,
   );
   const phone = shop?.phone ?? DEFAULT_SHOP_DETAILS.phone;
+  const isUnavailable = rates?.source === 'UNAVAILABLE';
 
   return (
     <footer className="mt-8 pb-8">
-      {showMap && <LocationMapBand shop={shop} />}
+      <LocationMapBand shop={shop} />
 
       <div className="mx-auto max-w-2xl px-6 pb-8">
         <div className="h-px bg-gradient-to-r from-transparent via-[#D6B876]/30 to-transparent" />
@@ -56,17 +54,21 @@ export function Footer({ shop, rates }: FooterProps) {
             <span aria-hidden="true" className="text-[#D6B876]/40">·</span>
             <span>{hours}</span>
             {rates && (
-              <span className="rounded-full border border-[#D6B876]/25 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#D6B876]">
+              <span
+                className={`rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${
+                  isUnavailable
+                    ? 'border-[#CBB6AB]/28 text-[#CBB6AB]/80'
+                    : 'border-[#D6B876]/25 text-[#D6B876]'
+                }`}
+              >
                 {rates.source === 'LIVE_SPOT'
                   ? t.rates.sourceLive
                   : rates.source === 'MANUAL'
                     ? t.rates.sourceManual
-                    : rates.source === 'SAMPLE'
-                      ? t.rates.sourceSample
-                      : rates.source === 'IBJA'
-                        ? t.rates.sourceIbja
-                        : t.rates.sourceUnavailable}
-                {rates.isOld && !rates.isSample ? ` · ${t.rates.oldBadge}` : ''}
+                    : rates.source === 'IBJA'
+                      ? t.rates.sourceIbja
+                      : t.rates.sourceUnavailable}
+                {!isUnavailable && rates.isOld ? ` · ${t.rates.oldBadge}` : ''}
               </span>
             )}
           </div>
@@ -77,15 +79,6 @@ export function Footer({ shop, rates }: FooterProps) {
               className="text-[#CBB6AB]/75 hover:text-[#D6B876] transition-colors"
             >
               {t.footer.privacy}
-            </Link>
-            <span aria-hidden="true" className="text-[#D6B876]/30">·</span>
-            <Link
-              to="/admin"
-              className="inline-flex items-center gap-1 text-[#CBB6AB]/65 hover:text-[#D6B876] transition-colors"
-              aria-label={t.nav.admin}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>{t.nav.admin}</span>
             </Link>
           </div>
         </div>

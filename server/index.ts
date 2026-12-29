@@ -6,7 +6,6 @@ import { isLoopbackHostname, parseValidatedHost, verifySameOrigin } from './auth
 import { config } from './config.js';
 import { closeDatabase, initDatabase } from './db.js';
 import { publicRouter } from './routes/public.js';
-import { adminRouter } from './routes/admin.js';
 import { cronRouter } from './routes/cron.js';
 import { refreshLiveSpotRates } from './services/rates.js';
 
@@ -19,7 +18,7 @@ const CSP_HEADER = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https:",
+  "img-src 'self' https://cdn.sanity.io",
   "connect-src 'self'",
   'frame-src https://maps.google.com https://www.google.com',
   "frame-ancestors 'self'",
@@ -89,7 +88,6 @@ app.get('/robots.txt', (req, res) => {
   const lines = [
     'User-agent: *',
     'Allow: /',
-    'Disallow: /admin',
     'Disallow: /api/',
     '',
     `Sitemap: ${origin}/sitemap.xml`,
@@ -131,24 +129,14 @@ app.get('/sitemap.xml', (req, res) => {
   res.send(xml);
 });
 
-// CSRF same-origin guard for state-changing API routes
-app.use('/api/admin', verifySameOrigin);
+// CSRF same-origin guard for state-changing public API routes
 app.use('/api/enquiries', verifySameOrigin);
 app.use('/api/calculate', verifySameOrigin);
 
-// Skip global 64kb JSON parser on /api/admin/products so adminRouter enforces requireAdmin before 4mb parsing
-const smallJsonParser = express.json({ limit: '64kb' });
-app.use((req, res, next) => {
-  if (req.path === '/api/admin/products' || req.path.startsWith('/api/admin/products/')) {
-    next();
-    return;
-  }
-  smallJsonParser(req, res, next);
-});
+app.use(express.json({ limit: '64kb' }));
 
 // API routes
 app.use('/api', publicRouter);
-app.use('/api/admin', adminRouter);
 app.use('/api/cron', cronRouter);
 
 // Serve built React static files when dist/ exists

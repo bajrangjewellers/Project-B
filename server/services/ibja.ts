@@ -152,7 +152,7 @@ export async function fetchIbjaRatesForDate(targetDate?: Date): Promise<IbjaFetc
       ok: false,
       status: 'skipped',
       httpStatus: null,
-      message: 'IBJA_API_KEY is not configured. Using SAMPLE mode until key is added.',
+      message: 'IBJA_API_KEY is not configured. Using live spot fallback until key is added.',
       records: [],
     };
   }

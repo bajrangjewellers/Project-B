@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { Navbar } from './components/Navbar';
@@ -11,7 +11,6 @@ import { CollectionPage } from './pages/CollectionPage';
 import { CalculatorPage } from './pages/CalculatorPage';
 import { ContactPage } from './pages/ContactPage';
 import { PrivacyPage } from './pages/PrivacyPage';
-import { AdminPage } from './pages/AdminPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { api } from './lib/api';
 import { buildWhatsAppUrl, DEFAULT_SHOP_DETAILS } from './lib/format';
@@ -21,15 +20,15 @@ import type { ProductItem, RatesSnapshot, ShopInfo } from './types';
 function AnimatedRoutes({
   products,
   rates,
+  ratesLoading,
   shop,
-  onRatesChanged,
-  onProductsChanged,
+  onRefreshRates,
 }: {
   products: ProductItem[];
   rates: RatesSnapshot | null;
+  ratesLoading: boolean;
   shop: ShopInfo | null;
-  onRatesChanged: (next: RatesSnapshot) => void;
-  onProductsChanged: (next: ProductItem[]) => void;
+  onRefreshRates: () => Promise<RatesSnapshot | null>;
 }) {
   const location = useLocation();
 
@@ -60,19 +59,17 @@ function AnimatedRoutes({
           />
           <Route
             path="/calculator"
-            element={<CalculatorPage rates={rates} shop={shop} />}
-          />
-          <Route path="/contact" element={<ContactPage shop={shop} rates={rates} />} />
-          <Route path="/privacy" element={<PrivacyPage shop={shop} />} />
-          <Route
-            path="/admin"
             element={
-              <AdminPage
-                onRatesChanged={onRatesChanged}
-                onProductsChanged={onProductsChanged}
+              <CalculatorPage
+                rates={rates}
+                ratesLoading={ratesLoading}
+                shop={shop}
+                onRefreshRates={onRefreshRates}
               />
             }
           />
+          <Route path="/contact" element={<ContactPage shop={shop} rates={rates} />} />
+          <Route path="/privacy" element={<PrivacyPage shop={shop} />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </div>
@@ -81,9 +78,7 @@ function AnimatedRoutes({
 }
 
 function FloatingWhatsApp({ shop }: { shop: ShopInfo | null }) {
-  const { pathname } = useLocation();
   const { t } = useLanguage();
-  if (pathname.startsWith('/admin')) return null;
 
   const waHref = buildWhatsAppUrl(
     shop?.whatsappNumber ?? DEFAULT_SHOP_DETAILS.whatsappNumber,
@@ -106,14 +101,44 @@ function FloatingWhatsApp({ shop }: { shop: ShopInfo | null }) {
 }
 
 export function App() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [rates, setRates] = useState<RatesSnapshot | null>(null);
   const [ratesLoading, setRatesLoading] = useState(true);
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [shop, setShop] = useState<ShopInfo | null>(null);
+  const [langTransition, setLangTransition] = useState(false);
+  const firstLangRef = useRef(true);
+  const activeRef = useRef(true);
 
   useEffect(() => {
-    let active = true;
+    if (firstLangRef.current) {
+      firstLangRef.current = false;
+      return undefined;
+    }
+    setLangTransition(false);
+    const raf = window.requestAnimationFrame(() => setLangTransition(true));
+    const timer = window.setTimeout(() => setLangTransition(false), 260);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [lang]);
+
+  const refreshRates = useCallback(async (): Promise<RatesSnapshot | null> => {
+    try {
+      const next = await api.getRates();
+      if (activeRef.current && next) {
+        setRates(next);
+        return next;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    activeRef.current = true;
 
     const loadInitial = () => {
       Promise.all([
@@ -121,7 +146,7 @@ export function App() {
         api.getProducts('all').catch(() => ({ products: [] })),
         api.getShop().catch(() => null),
       ]).then(([ratesData, catalogData, shopData]) => {
-        if (!active) return;
+        if (!activeRef.current) return;
         if (ratesData) setRates(ratesData);
         setProducts(catalogData.products);
         if (shopData) setShop(shopData);
@@ -132,10 +157,10 @@ export function App() {
     const refreshLive = () => {
       if (document.visibilityState !== 'visible') return;
       api.getRates().then((next) => {
-        if (active && next) setRates(next);
+        if (activeRef.current && next) setRates(next);
       }).catch(() => {});
       api.getShop().then((next) => {
-        if (active && next) setShop(next);
+        if (activeRef.current && next) setShop(next);
       }).catch(() => {});
     };
 
@@ -145,7 +170,7 @@ export function App() {
     window.addEventListener('focus', refreshLive);
 
     return () => {
-      active = false;
+      activeRef.current = false;
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', refreshLive);
       window.removeEventListener('focus', refreshLive);
@@ -163,13 +188,13 @@ export function App() {
       </a>
       <div className="flex min-h-screen flex-col">
         <Navbar rates={rates} ratesLoading={ratesLoading} hasCustomLogo={shop?.hasCustomLogo !== false} />
-        <main id="main-content" className="flex-1">
+        <main id="main-content" className={`flex-1${langTransition ? ' lang-transition' : ''}`}>
           <AnimatedRoutes
             products={products}
             rates={rates}
+            ratesLoading={ratesLoading}
             shop={shop}
-            onRatesChanged={(next) => setRates(next)}
-            onProductsChanged={(next) => setProducts(next)}
+            onRefreshRates={refreshRates}
           />
         </main>
         <Footer shop={shop} rates={rates} />

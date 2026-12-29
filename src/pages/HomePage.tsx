@@ -30,9 +30,7 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
         ? t.rates.sourceIbja
         : rates.source === 'MANUAL'
           ? t.rates.sourceManual
-          : rates.source === 'SAMPLE'
-            ? t.rates.sourceSample
-            : t.rates.sourceUnavailable;
+          : t.rates.sourceUnavailable;
 
   return (
     <>

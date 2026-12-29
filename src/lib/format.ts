@@ -93,9 +93,11 @@ function isAllowedGoogleMapsUrl(raw: string): boolean {
     if (parsed.username || parsed.password) return false;
     const host = parsed.hostname.toLowerCase();
     if (host === 'maps.app.goo.gl') return true;
-    if (host === 'goo.gl') return parsed.pathname.startsWith('/maps');
+    if (host === 'goo.gl') {
+      return parsed.pathname === '/maps' || parsed.pathname.startsWith('/maps/');
+    }
     if (host === 'google.com' || host === 'www.google.com' || host === 'maps.google.com') {
-      return parsed.pathname.startsWith('/maps');
+      return parsed.pathname === '/maps' || parsed.pathname.startsWith('/maps/');
     }
     return false;
   } catch {

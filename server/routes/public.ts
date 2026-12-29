@@ -5,9 +5,14 @@ import { Router } from 'express';
 import { createRateLimiter } from '../auth.js';
 import { config } from '../config.js';
 import { CATALOG, type ProductCategory } from '../data/catalog.js';
-import { getAllProducts, getProductImage, insertEnquiry } from '../db.js';
-import { computeGoldEstimate, validateCalculatorInput } from '../services/calculator.js';
+import { insertEnquiry } from '../db.js';
+import {
+  computeGoldEstimate,
+  computeSilverEstimate,
+  validateCalculatorInput,
+} from '../services/calculator.js';
 import { getPublicRatesSnapshot } from '../services/rates.js';
+import { getCollectionProducts } from '../services/sanity.js';
 import { getShopStatus } from '../services/shopStatus.js';
 
 const checkEnquiryRateLimit = createRateLimiter({
@@ -59,7 +64,7 @@ publicRouter.get('/shop', (_req, res) => {
 publicRouter.get('/rates', async (_req, res) => {
   try {
     const snapshot = await getPublicRatesSnapshot();
-    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
     res.json(snapshot);
   } catch (err) {
     console.error('[API /rates] error:', (err as Error).message);
@@ -76,33 +81,11 @@ publicRouter.get('/products', async (req, res) => {
       : 'all';
     const featuredOnly = req.query.featured === 'true';
 
-    const items = await getAllProducts(categoryFilter, featuredOnly);
-    res.json({ products: items });
+    const result = await getCollectionProducts(categoryFilter, featuredOnly);
+    res.json(result);
   } catch (err) {
     console.error('[API /products] error:', (err as Error).message);
-    res.json({ products: CATALOG });
-  }
-});
-
-publicRouter.get('/products/:id/image', async (req, res) => {
-  try {
-    const id = String(req.params.id ?? '').trim();
-    if (!/^[a-zA-Z0-9._-]{1,64}$/.test(id)) {
-      res.status(400).end();
-      return;
-    }
-    const img = await getProductImage(id);
-    if (!img) {
-      res.status(404).end();
-      return;
-    }
-    res.setHeader('Content-Type', img.mime);
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.send(img.buffer);
-  } catch (err) {
-    console.error('[API /products/:id/image] error:', (err as Error).message);
-    res.status(500).end();
+    res.json({ products: CATALOG, source: 'static-fallback' });
   }
 });
 
@@ -182,11 +165,11 @@ publicRouter.post('/enquiries', async (req, res) => {
 
 /**
  * POST /api/calculate
- * Body: { carat: "24K" | "22K" | "20K" | "18K", grams: number | string }
+ * Body: { metal?: "gold" | "silver", carat?: "24K" | "22K" | "20K" | "18K" | "999", grams: number | string }
  *
- * Returns only the rounded estimatedValue in INR.
- * When rates are unavailable or stale on a trading day, returns unavailable=true
- * so the UI directs visitors to WhatsApp.
+ * Gold returns rounded estimatedValue including making charges & GST (no breakup leaked).
+ * Silver returns pure metal value only (includesMakingAndGst: false).
+ * When live rates are unavailable or stale on a trading day, returns unavailable: true.
  */
 publicRouter.post('/calculate', async (req, res) => {
   const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
@@ -201,8 +184,8 @@ publicRouter.post('/calculate', async (req, res) => {
     return;
   }
 
-  const body = (req.body ?? {}) as { carat?: unknown; grams?: unknown };
-  const validation = validateCalculatorInput(body.carat, body.grams);
+  const body = (req.body ?? {}) as { metal?: unknown; carat?: unknown; grams?: unknown };
+  const validation = validateCalculatorInput(body.carat, body.grams, body.metal);
 
   if (!validation.ok) {
     res.status(400).json({
@@ -220,49 +203,59 @@ publicRouter.post('/calculate', async (req, res) => {
       res.json({
         unavailable: true,
         reason: 'stale_or_unavailable',
+        metal: validation.metal,
         carat: validation.carat,
         grams: validation.grams,
         source: snapshot.source,
-        isSample: snapshot.isSample,
         lastUpdated: snapshot.lastUpdated,
+        marketUpdatedAt: snapshot.marketUpdatedAt ?? null,
       });
       return;
     }
 
     const ratePerGram =
-      validation.carat === '24K'
-        ? snapshot.gold24kPerGram
-        : validation.carat === '22K'
-          ? snapshot.gold22kPerGram
-          : validation.carat === '20K'
-            ? snapshot.gold20kPerGram
-            : snapshot.gold18kPerGram;
+      validation.metal === 'silver'
+        ? snapshot.silverPerGram
+        : validation.carat === '24K'
+          ? snapshot.gold24kPerGram
+          : validation.carat === '22K'
+            ? snapshot.gold22kPerGram
+            : validation.carat === '20K'
+              ? snapshot.gold20kPerGram
+              : snapshot.gold18kPerGram;
 
     if (ratePerGram === null || ratePerGram <= 0) {
       res.json({
         unavailable: true,
         reason: 'missing_purity_rate',
+        metal: validation.metal,
         carat: validation.carat,
         grams: validation.grams,
         source: snapshot.source,
-        isSample: snapshot.isSample,
         lastUpdated: snapshot.lastUpdated,
+        marketUpdatedAt: snapshot.marketUpdatedAt ?? null,
       });
       return;
     }
 
-    const estimatedValue = computeGoldEstimate(validation.grams, ratePerGram);
+    const includesMakingAndGst = validation.metal === 'gold';
+    const estimatedValue = includesMakingAndGst
+      ? computeGoldEstimate(validation.grams, ratePerGram)
+      : computeSilverEstimate(validation.grams, ratePerGram);
 
     res.json({
       unavailable: false,
+      metal: validation.metal,
       carat: validation.carat,
       grams: validation.grams,
+      ratePerGram,
       estimatedValue,
-      isSample: snapshot.isSample,
+      includesMakingAndGst,
       isOld: snapshot.isOld,
       source: snapshot.source,
       rateDate: snapshot.rateDate,
       lastUpdated: snapshot.lastUpdated,
+      marketUpdatedAt: snapshot.marketUpdatedAt ?? null,
     });
   } catch (err) {
     console.error('[API /calculate] error:', (err as Error).message);

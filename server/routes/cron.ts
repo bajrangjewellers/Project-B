@@ -1,6 +1,5 @@
-import crypto from 'node:crypto';
 import { Router } from 'express';
-import { asyncHandler, createRateLimiter } from '../auth.js';
+import { asyncHandler, createRateLimiter, safeCompareSecrets } from '../auth.js';
 import { config } from '../config.js';
 import { refreshLiveSpotRates, refreshRatesFromIbja } from '../services/rates.js';
 
@@ -10,13 +9,6 @@ const checkCronRateLimit = createRateLimiter({
   windowMs: 10 * 60 * 1000,
   max: 10,
 });
-
-function verifySecret(provided: string | undefined): boolean {
-  if (!config.cronConfigured || !provided) return false;
-  const providedHash = crypto.createHash('sha256').update(provided.trim(), 'utf8').digest();
-  const expectedHash = crypto.createHash('sha256').update(config.cronSecret, 'utf8').digest();
-  return crypto.timingSafeEqual(providedHash, expectedHash);
-}
 
 /**
  * POST /api/cron/refresh-rates
@@ -41,7 +33,7 @@ cronRouter.post(
     const headerToken =
       typeof req.headers['x-cron-secret'] === 'string' ? req.headers['x-cron-secret'] : undefined;
 
-    if (!verifySecret(bearer ?? headerToken)) {
+    if (!safeCompareSecrets(bearer ?? headerToken, config.cronSecret)) {
       res.status(401).json({ error: 'invalid_cron_secret' });
       return;
     }

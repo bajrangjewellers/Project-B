@@ -99,6 +99,55 @@ export function buildSpotQuoteFromPerGram24k(
   };
 }
 
+const MAX_SPOT_RESPONSE_BYTES = 2 * 1024 * 1024;
+const MAX_QUOTE_AGE_MS = 7 * 86400_000;
+const MAX_FUTURE_SKEW_MS = 60 * 60 * 1000;
+
+export function validateMarketUpdatedAt(raw: unknown, now = new Date()): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const ms = Date.parse(trimmed);
+  if (!Number.isFinite(ms)) return null;
+  const nowMs = now.getTime();
+  if (ms > nowMs + MAX_FUTURE_SKEW_MS) return null;
+  if (nowMs - ms > MAX_QUOTE_AGE_MS) return null;
+  return new Date(ms).toISOString();
+}
+
+async function readJsonWithByteLimit<T>(res: Response, maxBytes: number): Promise<T> {
+  const contentLength = res.headers.get('content-length');
+  if (contentLength) {
+    const declared = Number(contentLength);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new Error(`Spot response exceeded ${maxBytes} bytes`);
+    }
+  }
+  if (!res.body) {
+    const text = await res.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new Error('Spot response exceeded 2 MB limit');
+    }
+    return JSON.parse(text) as T;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new Error('Spot response exceeded 2 MB limit');
+    }
+    chunks.push(value);
+  }
+  const merged = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
+  return JSON.parse(merged.toString('utf8')) as T;
+}
+
 async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 8000): Promise<{ status: number; data: T }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -106,12 +155,13 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 8000): Promise<{
     const res = await fetch(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
+      redirect: 'manual',
       signal: controller.signal,
     });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status} from ${url}`);
     }
-    const data = (await res.json()) as T;
+    const data = await readJsonWithByteLimit<T>(res, MAX_SPOT_RESPONSE_BYTES);
     return { status: res.status, data };
   } finally {
     clearTimeout(timer);
@@ -149,8 +199,7 @@ export async function fetchLiveSpotRates(): Promise<SpotFetchResult> {
     const xauInr = Number(xauInrRes.data?.price);
     const xagInr = Number(xagInrRes.data?.price);
     const fx = Number(xauInrRes.data?.exchangeRate);
-    const marketUpdatedAt =
-      typeof xauInrRes.data?.updatedAt === 'string' ? xauInrRes.data.updatedAt : null;
+    const marketUpdatedAt = validateMarketUpdatedAt(xauInrRes.data?.updatedAt);
 
     if (
       xauCurrency === 'INR' &&
@@ -165,7 +214,7 @@ export async function fetchLiveSpotRates(): Promise<SpotFetchResult> {
       const quote = buildSpotQuoteFromPerGram24k(
         gold24,
         silver999,
-        Number.isFinite(fx) && fx > 40 ? fx : null,
+        Number.isFinite(fx) && fx >= 40 && fx <= 200 ? fx : null,
         `gold-api.com/INR (duty ×${duty})`,
         new Date(),
         marketUpdatedAt,
@@ -195,8 +244,7 @@ export async function fetchLiveSpotRates(): Promise<SpotFetchResult> {
     const xauUsd = Number(xauRes.data?.price);
     const xagUsd = Number(xagRes.data?.price);
     const usdInr = Number(fxRes.data?.rates?.INR);
-    const marketUpdatedAt =
-      typeof xauRes.data?.updatedAt === 'string' ? xauRes.data.updatedAt : null;
+    const marketUpdatedAt = validateMarketUpdatedAt(xauRes.data?.updatedAt);
 
     if (
       Number.isFinite(xauUsd) &&
@@ -204,8 +252,8 @@ export async function fetchLiveSpotRates(): Promise<SpotFetchResult> {
       Number.isFinite(xagUsd) &&
       xagUsd > 0 &&
       Number.isFinite(usdInr) &&
-      usdInr > 40 &&
-      usdInr < 200
+      usdInr >= 40 &&
+      usdInr <= 200
     ) {
       const gold24 = deriveInrPerGramFromOz(xauUsd, usdInr, duty);
       const silver999 = deriveInrPerGramFromOz(xagUsd, usdInr, duty);

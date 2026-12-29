@@ -1,5 +1,4 @@
 import dotenv from 'dotenv';
-import crypto from 'node:crypto';
 
 dotenv.config();
 
@@ -32,15 +31,29 @@ function sanitizeSiteUrl(raw: string | undefined): string {
 }
 
 const isProduction = process.env.NODE_ENV === 'production';
-const rawSessionSecret = (process.env.SESSION_SECRET ?? '').trim();
-const isSessionSecretWeak =
-  rawSessionSecret.length < 32 || rawSessionSecret === 'replace_with_random_64_char_hex_secret';
-const rawAdminPass = process.env.ADMIN_PASSWORD ?? '';
-const isAdminConfigured =
-  rawAdminPass.trim().length > 0 && rawAdminPass !== 'change_me_to_a_strong_password';
 const rawCronSecret = (process.env.CRON_SECRET ?? '').trim();
 const isCronConfigured =
   rawCronSecret.length >= 24 && rawCronSecret !== 'replace_with_random_cron_secret';
+
+const rawSanityProjectId = (process.env.SANITY_PROJECT_ID ?? '').trim();
+const isSanityProjectIdValid = /^[a-z0-9-]+$/i.test(rawSanityProjectId);
+const rawSanityDataset = (process.env.SANITY_DATASET ?? 'production').trim() || 'production';
+const isSanityDatasetValid = /^[a-z0-9_-]+$/i.test(rawSanityDataset);
+const rawSanityApiVersion = (process.env.SANITY_API_VERSION ?? '2025-01-01').trim() || '2025-01-01';
+const isSanityApiVersionValid = /^\d{4}-\d{2}-\d{2}$/.test(rawSanityApiVersion);
+const rawSanityReadToken = (process.env.SANITY_READ_TOKEN ?? '').trim();
+const rawSanityUseCdn = (process.env.SANITY_USE_CDN ?? '').trim().toLowerCase();
+const sanityUseCdn =
+  rawSanityUseCdn === 'true'
+    ? true
+    : rawSanityUseCdn === 'false'
+      ? false
+      : !rawSanityReadToken;
+const isSanityConfigured =
+  rawSanityProjectId.length > 0 &&
+  isSanityProjectIdValid &&
+  isSanityDatasetValid &&
+  isSanityApiVersionValid;
 
 function parseTrustProxy(raw: string | undefined): boolean | number {
   const trimmed = (raw ?? '').trim().toLowerCase();
@@ -50,14 +63,11 @@ function parseTrustProxy(raw: string | undefined): boolean | number {
   return 1;
 }
 
-if (isProduction && isSessionSecretWeak) {
-  console.warn('[SECURITY] SESSION_SECRET is unset or shorter than 32 chars; admin login disabled.');
-}
-if (isProduction && isAdminConfigured && rawAdminPass.length < 10) {
-  console.warn('[SECURITY] ADMIN_PASSWORD is shorter than 10 characters; consider strengthening it.');
-}
 if (isProduction && rawCronSecret.length > 0 && !isCronConfigured) {
   console.warn('[SECURITY] CRON_SECRET is weak or shorter than 24 chars; HTTP cron endpoint disabled.');
+}
+if (rawSanityProjectId.length > 0 && !isSanityConfigured) {
+  console.warn('[SANITY] Invalid SANITY_PROJECT_ID, SANITY_DATASET, or SANITY_API_VERSION; using static catalog fallback.');
 }
 
 const parsedLat = Number(process.env.SHOP_LAT ?? '27.727904');
@@ -103,6 +113,16 @@ export const config = {
     ssl: (process.env.DB_SSL ?? '').trim().toLowerCase() === 'true',
   },
 
+  sanity: {
+    configured: isSanityConfigured,
+    projectId: isSanityProjectIdValid ? rawSanityProjectId.toLowerCase() : '',
+    dataset: isSanityDatasetValid ? rawSanityDataset : 'production',
+    apiVersion: isSanityApiVersionValid ? rawSanityApiVersion : '2025-01-01',
+    readToken: rawSanityReadToken,
+    useCdn: sanityUseCdn,
+    cacheTtlMs: 60 * 1000,
+  },
+
   ibja: {
     configured: isIbjaKeyConfigured,
     apiKey: rawKey,
@@ -112,22 +132,12 @@ export const config = {
   spot: {
     // When IBJA_API_KEY is not set, fetch live internet spot gold/silver rates
     enabled: (process.env.ENABLE_LIVE_SPOT_FALLBACK ?? 'true').trim().toLowerCase() !== 'false',
-    // India gold/silver customs duty factor over international spot (1.15 = 15% duty since May 2026)
+    // India gold/silver customs duty factor over international spot (1.15 = 15% duty effective May 2026)
     importDutyFactor: (() => {
       const n = Number(process.env.SPOT_IMPORT_DUTY_FACTOR ?? '1.15');
       return Number.isFinite(n) && n >= 0.8 && n <= 1.6 ? n : 1.15;
     })(),
     cacheTtlMs: 60 * 1000,
-  },
-
-  admin: {
-    password: rawAdminPass,
-    configured: isAdminConfigured,
-    sessionSecretConfigured: !isSessionSecretWeak && rawSessionSecret.length >= 32,
-    sessionSecret:
-      !isSessionSecretWeak && rawSessionSecret
-        ? rawSessionSecret
-        : crypto.randomBytes(32).toString('hex'),
   },
 
   cronSecret: rawCronSecret,
