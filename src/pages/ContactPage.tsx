@@ -34,7 +34,6 @@ interface ContactPageProps {
 export function ContactPage({ shop, rates }: ContactPageProps) {
   const { lang, t } = useLanguage();
   const [name, setName] = useState('');
-  const [contact, setContact] = useState('');
   const [topicIndex, setTopicIndex] = useState<number | null>(null);
   const [enquiry, setEnquiry] = useState('');
   const [website, setWebsite] = useState('');
@@ -74,8 +73,8 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
   const istTime = shop?.status.istTime ?? '';
 
   const waMessage =
-    name.trim() || contact.trim() || activeTopic || activeEnquiry.trim()
-      ? t.contact.waFormMsg(name.trim(), contact.trim(), activeTopic, activeEnquiry.trim())
+    name.trim() || activeTopic || activeEnquiry.trim()
+      ? t.contact.waFormMsg(name.trim(), activeTopic, activeEnquiry.trim())
       : t.home.whatsappDefaultMsg;
 
   const waHref = buildWhatsAppUrl(whatsappNumber, waMessage);
@@ -93,7 +92,6 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
     try {
       await api.submitEnquiry({
         name: name.trim(),
-        contact: contact.trim(),
         topic: activeTopic,
         message: activeEnquiry.trim(),
         lang,
@@ -447,37 +445,23 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
 
                   <label className="block">
                     <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/80">
-                      {t.contact.contactLabel}
+                      {t.contact.topicLabel}
                     </span>
-                    <input
-                      id="enquiry-contact"
-                      type="text"
-                      value={contact}
-                      onChange={(e) => setContact(e.target.value)}
-                      placeholder={t.contact.contactPlaceholder}
-                      className="mt-2 w-full rounded-xl border border-[#D6B876]/24 bg-[#140505]/75 px-3.5 py-2.5 text-sm text-[#EAD9D0] placeholder:text-[#CBB6AB]/40 focus:border-[#DFC17F] focus:outline-none"
-                    />
+                    <select
+                      id="enquiry-topic"
+                      value={topicIndex === null ? '' : String(topicIndex)}
+                      onChange={(e) => setTopicIndex(e.target.value === '' ? null : Number(e.target.value))}
+                      className="mt-2 w-full rounded-xl border border-[#D6B876]/24 bg-[#140505]/90 px-3.5 py-2.5 text-sm text-[#EAD9D0] focus:border-[#DFC17F] focus:outline-none"
+                    >
+                      <option value="">{t.contact.topicPlaceholder}</option>
+                      {t.contact.topics.map((item, idx) => (
+                        <option key={item} value={String(idx)}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                 </div>
-
-                <label className="block">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/80">
-                    {t.contact.topicLabel}
-                  </span>
-                  <select
-                    id="enquiry-topic"
-                    value={topicIndex === null ? '' : String(topicIndex)}
-                    onChange={(e) => setTopicIndex(e.target.value === '' ? null : Number(e.target.value))}
-                    className="mt-2 w-full rounded-xl border border-[#D6B876]/24 bg-[#140505]/90 px-3.5 py-2.5 text-sm text-[#EAD9D0] focus:border-[#DFC17F] focus:outline-none"
-                  >
-                    <option value="">{t.contact.topicPlaceholder}</option>
-                    {t.contact.topics.map((item, idx) => (
-                      <option key={item} value={String(idx)}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </label>
 
                 <label className="block">
                   <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/80">

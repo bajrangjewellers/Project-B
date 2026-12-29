@@ -347,6 +347,113 @@ html[lang="hi"] [class*="tracking-"] {
   text-transform: none !important;
 }
 
+/* Remove synthetic faux-italic slant on Devanagari (Noto Sans Devanagari is upright-only) */
+html[lang="hi"] .italic {
+  font-style: normal !important;
+}
+
+/* Balance top-bar Hindi wordmark prominence against Bodoni Moda English */
+html[lang="hi"] header a span.font-display {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+@media (min-width: 640px) {
+  html[lang="hi"] header a span.font-display {
+    font-size: 1.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  html[lang="hi"] header a span.font-display {
+    font-size: 1.45rem;
+  }
+}
+
+/* Optical size compensation: Noto Sans Devanagari has a smaller visual height than tracked uppercase Manrope */
+html[lang="hi"] main h1 {
+  line-height: 1.18;
+}
+
+html[lang="hi"] main [class*="text-[10px]"],
+html[lang="hi"] footer [class*="text-[10px]"] {
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+html[lang="hi"] main [class*="text-[10.5px]"],
+html[lang="hi"] footer [class*="text-[10.5px]"] {
+  font-size: 0.82rem;
+}
+
+html[lang="hi"] main [class*="text-[11px]"],
+html[lang="hi"] footer [class*="text-[11px]"] {
+  font-size: 0.85rem;
+}
+
+html[lang="hi"] main .text-xs,
+html[lang="hi"] footer .text-xs {
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+html[lang="hi"] main [class*="text-[13px]"],
+html[lang="hi"] main [class*="text-[13.5px]"] {
+  font-size: 0.94rem;
+  line-height: 1.6;
+}
+
+html[lang="hi"] main .text-sm,
+html[lang="hi"] footer .text-sm {
+  font-size: 0.98rem;
+  line-height: 1.6;
+}
+
+/* Keep navbar links balanced and crisp in Hindi across tablet and desktop */
+html[lang="hi"] header nav a {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+@media (min-width: 1024px) {
+  html[lang="hi"] header nav a {
+    font-size: 0.95rem;
+  }
+}
+
+/* Give hero & primary Hindi buttons equivalent presence to uppercase English pills */
+html[lang="hi"] main a[class*="rounded-full"],
+html[lang="hi"] main button[class*="rounded-full"] {
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+/* Keep rate strip legible in Hindi while fitting cleanly without clipping at 768px */
+html[lang="hi"] .rate-strip [class*="text-[9px]"] {
+  font-size: 9.5px;
+}
+
+html[lang="hi"] .rate-strip [class*="text-[9.5px]"] {
+  font-size: 10px;
+}
+
+html[lang="hi"] .rate-strip .glass-rate-pill {
+  font-size: 10.5px;
+}
+
+@media (min-width: 1024px) {
+  html[lang="hi"] .rate-strip [class*="text-[9px]"] {
+    font-size: 10.5px;
+  }
+  html[lang="hi"] .rate-strip [class*="text-[9.5px]"] {
+    font-size: 10.5px;
+  }
+  html[lang="hi"] .rate-strip .glass-rate-pill {
+    font-size: 11.5px;
+  }
+}
+
 @keyframes bj-page-enter {
   from {
     opacity: 0.6;

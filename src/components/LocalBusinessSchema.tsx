@@ -17,7 +17,7 @@ export function LocalBusinessSchema({ shop }: LocalBusinessSchemaProps) {
     const mapUrl = buildMapSearchUrl(address, shop?.mapUrl ?? DEFAULT_SHOP_DETAILS.mapUrl);
     const lat = typeof shop?.lat === 'number' ? shop.lat : DEFAULT_SHOP_DETAILS.lat;
     const lng = typeof shop?.lng === 'number' ? shop.lng : DEFAULT_SHOP_DETAILS.lng;
-    const opens = shop?.status?.openTime ?? '09:00';
+    const opens = shop?.status?.openTime ?? '10:00';
     const closes = shop?.status?.closeTime ?? '20:00';
     const origin =
       typeof window !== 'undefined' && /^https?:\/\//i.test(window.location.origin)

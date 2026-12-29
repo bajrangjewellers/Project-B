@@ -133,11 +133,44 @@ function addPremium(base: number | null, premium: number): number | null {
 }
 
 /**
- * Fetches live internet gold & silver spot rates and persists them to MySQL/memory.
- * Used when IBJA_API_KEY is not configured so the site serves real-time bullion rates automatically.
+ * Returns true when no spot fetch has run or saved within intervalMs (default 1 hour).
+ * Uses the newest of in-memory attempt time and persisted DB fetched_at so restarts honor the interval.
+ */
+export function isSpotFetchDue(
+  nowMs: number,
+  lastAttemptedAtMs: number,
+  lastSavedFetchedAtMs: number | null,
+  intervalMs = config.spot.cacheTtlMs,
+): boolean {
+  const latestMemoryMs = Number.isFinite(lastAttemptedAtMs) && lastAttemptedAtMs > 0 ? lastAttemptedAtMs : 0;
+  const latestSavedMs =
+    lastSavedFetchedAtMs !== null && Number.isFinite(lastSavedFetchedAtMs) && lastSavedFetchedAtMs > 0
+      ? lastSavedFetchedAtMs
+      : 0;
+  const lastMs = Math.max(latestMemoryMs, latestSavedMs);
+  if (lastMs === 0) return true;
+  return nowMs - lastMs >= intervalMs;
+}
+
+function getLatestSpotFetchedAtMs(rows: StoredRateRow[]): number | null {
+  let latestMs: number | null = null;
+  for (const row of rows) {
+    if (row.source !== 'LIVE_SPOT') continue;
+    const ms = Date.parse(row.fetched_at);
+    if (Number.isFinite(ms) && (latestMs === null || ms > latestMs)) {
+      latestMs = ms;
+    }
+  }
+  return latestMs;
+}
+
+/**
+ * Fetches live gold & silver spot rates at most once per hour (cacheTtlMs) unless forced.
+ * Persists quotes in MySQL/memory so restarts never trigger redundant upstream calls.
  */
 export async function refreshLiveSpotRates(
   triggerSource: 'cron-cli' | 'cron-http' | 'startup' | 'auto-refresh',
+  options: { force?: boolean } = {},
 ): Promise<{
   ok: boolean;
   status: string;
@@ -156,6 +189,20 @@ export async function refreshLiveSpotRates(
   if (spotInFlight) {
     await spotInFlight;
     return { ok: true, status: 'deduped', recordsSaved: 0, message: 'Spot refresh already running.' };
+  }
+
+  if (!options.force) {
+    const existingRows = await getLatestRatesByPurity(undefined);
+    const lastSavedMs = getLatestSpotFetchedAtMs(existingRows);
+    if (!isSpotFetchDue(Date.now(), spotAttemptedAtMs, lastSavedMs)) {
+      const mins = Math.round(config.spot.cacheTtlMs / 60_000);
+      return {
+        ok: true,
+        status: 'cached',
+        recordsSaved: 0,
+        message: `Using cached spot rates (refreshes every ${mins} min).`,
+      };
+    }
   }
 
   spotAttemptedAtMs = Date.now();
@@ -229,15 +276,42 @@ export async function refreshLiveSpotRates(
 }
 
 /**
- * Triggers non-blocking spot refresh when cache TTL has elapsed (only when IBJA key isn't set).
+ * Triggers a non-blocking hourly spot refresh when TTL has elapsed (only when IBJA key isn't set).
  */
-export function ensureSpotRefreshIfDue(): void {
+export function ensureSpotRefreshIfDue(lastSavedFetchedAtMs: number | null = null): void {
   if (config.ibja.configured || !config.spot.enabled) return;
   if (spotInFlight) return;
-  if (Date.now() - spotAttemptedAtMs < config.spot.cacheTtlMs) return;
+  if (!isSpotFetchDue(Date.now(), spotAttemptedAtMs, lastSavedFetchedAtMs)) return;
   void refreshLiveSpotRates('auto-refresh').catch(() => {
     // Failure already logged safely; retain last saved rate or UNAVAILABLE
   });
+}
+
+/**
+ * Starts the hourly background spot-rate scheduler (skips upstream call if cached < 1h in MySQL).
+ * Returns a stop function for graceful shutdown.
+ */
+export function startHourlySpotRateScheduler(): () => void {
+  if (config.ibja.configured || !config.spot.enabled) {
+    return () => {};
+  }
+
+  void refreshLiveSpotRates('startup')
+    .then((res) => {
+      console.log(`[SPOT] startup status=${res.status} — ${res.message}`);
+    })
+    .catch((err) => {
+      console.error('[SPOT] startup refresh failed:', err instanceof Error ? err.message : err);
+    });
+
+  const timer = setInterval(() => {
+    void refreshLiveSpotRates('auto-refresh').catch((err) => {
+      console.error('[SPOT] hourly refresh failed:', err instanceof Error ? err.message : err);
+    });
+  }, config.spot.cacheTtlMs);
+  timer.unref();
+
+  return () => clearInterval(timer);
 }
 
 async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot> {
@@ -301,7 +375,7 @@ async function buildRatesSnapshot(now = new Date()): Promise<AdminRatesSnapshot>
         ]);
       }
     } else {
-      ensureSpotRefreshIfDue();
+      ensureSpotRefreshIfDue(getLatestSpotFetchedAtMs(rows));
     }
   }
 

@@ -52,7 +52,7 @@ export function RateStrip({ rates, loading }: RateStripProps) {
 
   return (
     <div
-      className="mx-auto flex max-w-fit items-center justify-start gap-1 lg:gap-2 overflow-x-auto no-scrollbar rounded-full border border-[#D6B876]/18 bg-[#1E0809]/92 px-1.5 py-1 lg:px-2.5 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.34)]"
+      className="rate-strip mx-auto flex max-w-fit items-center justify-start gap-1 lg:gap-2 overflow-x-auto no-scrollbar rounded-full border border-[#D6B876]/18 bg-[#1E0809]/92 px-1.5 py-1 lg:px-2.5 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.34)]"
       aria-label={t.rates.ratesTitle}
       title={tooltip}
     >

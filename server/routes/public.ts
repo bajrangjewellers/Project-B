@@ -64,7 +64,7 @@ publicRouter.get('/shop', (_req, res) => {
 publicRouter.get('/rates', async (_req, res) => {
   try {
     const snapshot = await getPublicRatesSnapshot();
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     res.json(snapshot);
   } catch (err) {
     console.error('[API /rates] error:', (err as Error).message);

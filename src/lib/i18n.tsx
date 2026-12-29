@@ -20,7 +20,7 @@ const TRANSLATIONS = {
     },
     shopDetails: {
       address: 'Main Road, near State Bank, Tentigaon, Mant, Mathura, Uttar Pradesh 281202, India',
-      hours: 'Daily: 9:00 AM – 8:00 PM',
+      hours: 'Daily: 10:00 AM – 8:00 PM',
     },
     langCard: {
       prompt: 'Language',
@@ -74,14 +74,14 @@ const TRANSLATIONS = {
       atelierEyebrow: 'OUR SHOWROOM',
       atelierHeading: 'Honest purity, local trust.',
       atelierSub: 'BIS hallmarked gold jewellery with HUID available, live daily bullion rates, and old gold exchange in Tentigaon.',
-      workshopAlt: 'Jewellery craftsmanship at Bajrang Jewellers, Tentigaon',
+      workshopAlt: 'Interior display at Bajrang Jewellers showroom, Tentigaon',
       craftCard: {
         leadLabel: 'PURITY',
         leadValue: '24K · 22K · 20K · 18K',
         depositLabel: 'HALLMARK',
         depositValue: 'BIS / HUID',
         metalsLabel: 'HOURS',
-        metalsValue: '9 AM – 8 PM',
+        metalsValue: '10 AM – 8 PM',
         includesLabel: 'EXCHANGE',
         includesValue: 'Old gold',
       },
@@ -201,8 +201,8 @@ const TRANSLATIONS = {
     },
     contact: {
       pageTitle: 'Contact & Directions — Bajrang Jewellers, Tentigaon, Mant, Mathura',
-      metaDesc: 'Visit Bajrang Jewellers on Main Road, near State Bank, Tentigaon, Mant, Mathura. Call +91 97206 20111, open daily 9 AM – 8 PM, or message on WhatsApp.',
-      bannerSub: 'Daily 9:00 AM – 8:00 PM',
+      metaDesc: 'Visit Bajrang Jewellers on Main Road, near State Bank, Tentigaon, Mant, Mathura. Call +91 97206 20111, open daily 10 AM – 8 PM, or message on WhatsApp.',
+      bannerSub: 'Daily 10:00 AM – 8:00 PM',
       openNow: 'Open now',
       closedNow: 'Closed now',
       liveBadge: 'OPEN',
@@ -210,13 +210,13 @@ const TRANSLATIONS = {
       eyebrow: 'CONTACT BAJRANG JEWELLERS',
       heroLine1: 'Visit Our Shop',
       heroLine2: 'or contact us.',
-      subtitle: 'Visit us on Main Road, near State Bank, Tentigaon, Mant, Mathura. Open daily from 9:00 AM to 8:00 PM for BIS hallmarked jewellery, daily rates, and old gold exchange.',
+      subtitle: 'Visit us on Main Road, near State Bank, Tentigaon, Mant, Mathura.',
       ctaPrimary: 'Chat on WhatsApp',
       ctaSecondary: 'Send an Enquiry',
       cards: {
         callTitle: 'Call or WhatsApp',
         callLabel: 'Counter',
-        callBody: 'Call us daily from 9:00 AM to 8:00 PM, or message on WhatsApp.',
+        callBody: 'Call us daily from 10:00 AM to 8:00 PM, or message on WhatsApp.',
         visitTitle: 'Visit the Shop',
         hoursLabelShort: 'Hours',
         estimateTitle: 'Gold Estimator',
@@ -239,8 +239,6 @@ const TRANSLATIONS = {
       ],
       nameLabel: 'NAME',
       namePlaceholder: 'Your name',
-      contactLabel: 'PHONE',
-      contactPlaceholder: 'Mobile or email',
       topicLabel: 'TOPIC',
       topicPlaceholder: 'Select',
       topics: ['Gold / Silver Rate', 'Bridal Jewellery', 'Rings / Earrings / Bangles', 'Old Gold Exchange', 'Showroom Visit'],
@@ -256,10 +254,9 @@ const TRANSLATIONS = {
       mapTitle: 'Location',
       openMap: 'Directions',
       istLabel: 'IST',
-      waFormMsg: (name: string, contact: string, topic: string, note: string) => {
+      waFormMsg: (name: string, topic: string, note: string) => {
         const parts = ['Namaste Bajrang Jewellers,'];
         if (name) parts.push(`Name: ${name}`);
-        if (contact) parts.push(`Contact: ${contact}`);
         if (topic) parts.push(`For: ${topic}`);
         if (note) parts.push(note);
         return parts.join('\n');
@@ -275,7 +272,7 @@ const TRANSLATIONS = {
       sections: [
         {
           title: 'Enquiry Form Data',
-          body: 'When you send an enquiry on our Contact page, we store the name, phone/contact detail, topic, message, language, and timestamp solely so our showroom team can respond to your request. We do not sell or share this information with advertisers.',
+          body: 'When you send an enquiry on our Contact page, we store the name, topic, message, language, and timestamp solely so our showroom team can respond to your request. We do not sell or share this information with advertisers.',
         },
         {
           title: 'Cookies & Local Storage',
@@ -323,7 +320,7 @@ const TRANSLATIONS = {
     },
     shopDetails: {
       address: 'मेन रोड, स्टेट बैंक के पास, टैंटीगांव, मांट, मथुरा, उत्तर प्रदेश 281202, भारत',
-      hours: 'रोज़ाना: सुबह 9:00 – रात 8:00',
+      hours: 'रोज़ाना: सुबह 10:00 – रात 8:00',
     },
     langCard: {
       prompt: 'भाषा',
@@ -377,14 +374,14 @@ const TRANSLATIONS = {
       atelierEyebrow: 'हमारा शोरूम',
       atelierHeading: 'ईमानदार शुद्धता, स्थानीय विश्वास।',
       atelierSub: 'टैंटीगांव में HUID युक्त BIS हॉलमार्क स्वर्ण आभूषण, ताज़ा बुलियन भाव और पुराना सोना एक्सचेंज।',
-      workshopAlt: 'बजरंग ज्वेलर्स, टैंटीगांव में स्वर्ण आभूषण कारीगरी',
+      workshopAlt: 'बजरंग ज्वेलर्स शोरूम, टैंटीगांव का आंतरिक दृश्य',
       craftCard: {
         leadLabel: 'शुद्धता',
         leadValue: '24K · 22K · 20K · 18K',
         depositLabel: 'हॉलमार्क',
         depositValue: 'BIS / HUID',
         metalsLabel: 'समय',
-        metalsValue: 'सुबह 9 – रात 8',
+        metalsValue: 'सुबह 10 – रात 8',
         includesLabel: 'एक्सचेंज',
         includesValue: 'पुराना सोना',
       },
@@ -504,8 +501,8 @@ const TRANSLATIONS = {
     },
     contact: {
       pageTitle: 'संपर्क और रास्ता — बजरंग ज्वेलर्स, टैंटीगांव, मांट, मथुरा',
-      metaDesc: 'मेन रोड, स्टेट बैंक के पास, टैंटीगांव, मांट, मथुरा में बजरंग ज्वेलर्स पधारें। कॉल +91 97206 20111, रोज़ाना सुबह 9 से रात 8 बजे खुला।',
-      bannerSub: 'रोज़ाना सुबह 9:00 – रात 8:00',
+      metaDesc: 'मेन रोड, स्टेट बैंक के पास, टैंटीगांव, मांट, मथुरा में बजरंग ज्वेलर्स पधारें। कॉल +91 97206 20111, रोज़ाना सुबह 10 से रात 8 बजे खुला।',
+      bannerSub: 'रोज़ाना सुबह 10:00 – रात 8:00',
       openNow: 'खुला है',
       closedNow: 'बंद है',
       liveBadge: 'खुला',
@@ -513,13 +510,13 @@ const TRANSLATIONS = {
       eyebrow: 'बजरंग ज्वेलर्स से संपर्क करें',
       heroLine1: 'हमारे शोरूम पधारें',
       heroLine2: 'या संपर्क करें।',
-      subtitle: 'मेन रोड, स्टेट बैंक के पास, टैंटीगांव, मांट, मथुरा। BIS हॉलमार्क आभूषण, ताज़ा भाव और पुराना सोना एक्सचेंज के लिए रोज़ाना सुबह 9 से रात 8 बजे तक खुला।',
+      subtitle: 'मेन रोड, स्टेट बैंक के पास, टैंटीगांव, मांट, मथुरा।',
       ctaPrimary: 'व्हाट्सऐप पर चैट करें',
       ctaSecondary: 'पूछताछ भेजें',
       cards: {
         callTitle: 'कॉल या व्हाट्सऐप',
         callLabel: 'काउंटर',
-        callBody: 'रोज़ाना सुबह 9 से रात 8 बजे तक कॉल करें या व्हाट्सऐप संदेश भेजें।',
+        callBody: 'रोज़ाना सुबह 10 से रात 8 बजे तक कॉल करें या व्हाट्सऐप संदेश भेजें।',
         visitTitle: 'शोरूम पधारें',
         hoursLabelShort: 'समय',
         estimateTitle: 'गोल्ड अनुमान',
@@ -537,8 +534,6 @@ const TRANSLATIONS = {
       quickReplies: ['आज का 22K भाव?', 'ब्राइडल हार डिज़ाइन', 'शोरूम पता', 'पुराना सोना एक्सचेंज'],
       nameLabel: 'नाम',
       namePlaceholder: 'आपका नाम',
-      contactLabel: 'फ़ोन',
-      contactPlaceholder: 'मोबाइल या ईमेल',
       topicLabel: 'विषय',
       topicPlaceholder: 'चुनें',
       topics: ['सोने / चाँदी का भाव', 'ब्राइडल आभूषण', 'अंगूठियाँ / झुमके / कड़े', 'पुराना सोना एक्सचेंज', 'शोरूम विज़िट'],
@@ -554,10 +549,9 @@ const TRANSLATIONS = {
       mapTitle: 'स्थान',
       openMap: 'रास्ता',
       istLabel: 'IST',
-      waFormMsg: (name: string, contact: string, topic: string, note: string) => {
+      waFormMsg: (name: string, topic: string, note: string) => {
         const parts = ['नमस्ते बजरंग ज्वेलर्स,'];
         if (name) parts.push(`नाम: ${name}`);
-        if (contact) parts.push(`संपर्क: ${contact}`);
         if (topic) parts.push(`विषय: ${topic}`);
         if (note) parts.push(note);
         return parts.join('\n');
@@ -573,7 +567,7 @@ const TRANSLATIONS = {
       sections: [
         {
           title: 'पूछताछ फ़ॉर्म डेटा',
-          body: 'जब आप संपर्क पेज पर पूछताछ भेजते हैं, तो हम केवल आपसे उत्तर देने के लिए नाम, फ़ोन/संपर्क, विषय, संदेश, भाषा और समय सहेजते हैं। हम यह जानकारी किसी विज्ञापनदाता को नहीं बेचते या साझा नहीं करते।',
+          body: 'जब आप संपर्क पेज पर पूछताछ भेजते हैं, तो हम केवल आपसे उत्तर देने के लिए नाम, विषय, संदेश, भाषा और समय सहेजते हैं। हम यह जानकारी किसी विज्ञापनदाता को नहीं बेचते या साझा नहीं करते।',
         },
         {
           title: 'कुकीज़ व लोकल स्टोरेज',

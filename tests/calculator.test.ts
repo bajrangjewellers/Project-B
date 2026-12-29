@@ -6,8 +6,9 @@ import {
   validateCalculatorInput,
 } from '../server/services/calculator.js';
 import { ibjaDateToIso } from '../server/services/ibja.js';
-import { countTradingDaysSince, evaluateStaleness } from '../server/services/rates.js';
+import { countTradingDaysSince, evaluateStaleness, isSpotFetchDue } from '../server/services/rates.js';
 import {
+  buildGoldApiUrl,
   buildSpotQuoteFromPerGram24k,
   deriveInrPerGramFromOz,
   validateMarketUpdatedAt,
@@ -135,3 +136,31 @@ test('Live spot USD/oz conversion, purity derivation, and marketUpdatedAt valida
   assert.equal(buildSpotQuoteFromPerGram24k(0, 152.4, 92.87, 'bad'), null);
   assert.equal(buildSpotQuoteFromPerGram24k(12600, -5, 92.87, 'bad'), null);
 });
+
+test('buildGoldApiUrl matches GET /price/{symbol}/{?currency} and rejects bad currency', () => {
+  assert.equal(buildGoldApiUrl('XAU', 'INR'), 'https://api.gold-api.com/price/XAU/INR');
+  assert.equal(buildGoldApiUrl('XAG', 'inr'), 'https://api.gold-api.com/price/XAG/INR');
+  assert.equal(buildGoldApiUrl('XAU'), 'https://api.gold-api.com/price/XAU');
+  assert.equal(buildGoldApiUrl('XAG', '   '), 'https://api.gold-api.com/price/XAG');
+  assert.throws(() => buildGoldApiUrl('XAU', 'IN'));
+  assert.throws(() => buildGoldApiUrl('XAU', 'INR/evil'));
+});
+
+test('isSpotFetchDue enforces once-per-hour throttle across memory and persisted DB timestamps', () => {
+  const ONE_HOUR = 60 * 60 * 1000;
+  const t0 = Date.parse('2026-12-29T12:00:00Z');
+
+  // Never fetched -> due
+  assert.equal(isSpotFetchDue(t0, 0, null, ONE_HOUR), true);
+
+  // Fresh in-memory attempt (59 min ago) -> not due
+  assert.equal(isSpotFetchDue(t0 + 59 * 60 * 1000, t0, null, ONE_HOUR), false);
+
+  // Server restarted (memory = 0), DB row fetched 30 min ago -> not due
+  assert.equal(isSpotFetchDue(t0 + 30 * 60 * 1000, 0, t0, ONE_HOUR), false);
+
+  // Exactly 1 hour elapsed -> due
+  assert.equal(isSpotFetchDue(t0 + ONE_HOUR, 0, t0, ONE_HOUR), true);
+  assert.equal(isSpotFetchDue(t0 + ONE_HOUR, t0, null, ONE_HOUR), true);
+});
+

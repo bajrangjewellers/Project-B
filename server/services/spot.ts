@@ -180,8 +180,39 @@ interface FrankfurterResponse {
   rates?: { INR?: unknown };
 }
 
+export type GoldApiSymbol = 'XAU' | 'XAG';
+
+export function buildGoldApiUrl(symbol: GoldApiSymbol, currency?: string): string {
+  const safeSymbol = symbol === 'XAU' || symbol === 'XAG' ? symbol : null;
+  if (!safeSymbol) {
+    throw new Error('Unsupported metal symbol');
+  }
+  const base = `https://api.gold-api.com/price/${safeSymbol}`;
+  if (currency === undefined || currency === null || String(currency).trim() === '') {
+    return base;
+  }
+  const code = String(currency).trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(code)) {
+    throw new Error('Invalid ISO currency code');
+  }
+  return `${base}/${code}`;
+}
+
 /**
- * Fetches real-time gold (XAU) & silver (XAG) in INR from documented public JSON endpoints.
+ * Fetches a spot quote from GET https://api.gold-api.com/price/{symbol}/{?currency}.
+ * Enforces HTTPS, redirect: 'manual', timeout, and a 2 MB streaming byte limit.
+ */
+export async function fetchGoldApiPrice(
+  symbol: GoldApiSymbol,
+  currency?: string,
+  timeoutMs = 8000,
+): Promise<{ status: number; data: GoldApiResponse }> {
+  const url = buildGoldApiUrl(symbol, currency);
+  return fetchJsonWithTimeout<GoldApiResponse>(url, timeoutMs);
+}
+
+/**
+ * Fetches gold (XAU) & silver (XAG) in INR from documented public JSON endpoints.
  */
 export async function fetchLiveSpotRates(): Promise<SpotFetchResult> {
   const duty = config.spot.importDutyFactor;
@@ -190,8 +221,8 @@ export async function fetchLiveSpotRates(): Promise<SpotFetchResult> {
   let primaryError = '';
   try {
     const [xauInrRes, xagInrRes] = await Promise.all([
-      fetchJsonWithTimeout<GoldApiResponse>('https://api.gold-api.com/price/XAU/INR'),
-      fetchJsonWithTimeout<GoldApiResponse>('https://api.gold-api.com/price/XAG/INR'),
+      fetchGoldApiPrice('XAU', 'INR'),
+      fetchGoldApiPrice('XAG', 'INR'),
     ]);
 
     const xauCurrency = String(xauInrRes.data?.currency ?? '').toUpperCase();
@@ -236,8 +267,8 @@ export async function fetchLiveSpotRates(): Promise<SpotFetchResult> {
   // Attempt 2 (FALLBACK): Gold-API USD + Frankfurter USD->INR
   try {
     const [xauRes, xagRes, fxRes] = await Promise.all([
-      fetchJsonWithTimeout<GoldApiResponse>('https://api.gold-api.com/price/XAU'),
-      fetchJsonWithTimeout<GoldApiResponse>('https://api.gold-api.com/price/XAG'),
+      fetchGoldApiPrice('XAU'),
+      fetchGoldApiPrice('XAG'),
       fetchJsonWithTimeout<FrankfurterResponse>('https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR'),
     ]);
 

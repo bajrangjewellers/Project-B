@@ -40,7 +40,7 @@ cronRouter.post(
 
     const result = config.ibja.configured
       ? await refreshRatesFromIbja('cron-http')
-      : await refreshLiveSpotRates('cron-http');
+      : await refreshLiveSpotRates('cron-http', { force: true });
     res.status(result.ok ? 200 : 202).json(result);
   }),
 );

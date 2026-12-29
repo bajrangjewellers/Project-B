@@ -67,7 +67,7 @@ export const DEFAULT_SHOP_DETAILS = {
   address: 'Main Road, near State Bank, Tentigaon, Mant, Mathura, Uttar Pradesh 281202, India',
   phone: '+91 97206 20111',
   whatsappNumber: '919720620111',
-  hoursText: 'Daily: 9:00 AM – 8:00 PM',
+  hoursText: 'Daily: 10:00 AM – 8:00 PM',
   mapUrl: 'https://maps.app.goo.gl/b97t55QPfgMKsGjt5',
   lat: 27.727904,
   lng: 77.7369161,

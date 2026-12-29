@@ -56,7 +56,7 @@ export const api = {
     }),
   submitEnquiry: (payload: {
     name: string;
-    contact: string;
+    contact?: string;
     topic: string;
     message: string;
     lang: Language;

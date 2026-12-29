@@ -7,7 +7,7 @@ import { config } from './config.js';
 import { closeDatabase, initDatabase } from './db.js';
 import { publicRouter } from './routes/public.js';
 import { cronRouter } from './routes/cron.js';
-import { refreshLiveSpotRates } from './services/rates.js';
+import { startHourlySpotRateScheduler } from './services/rates.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -204,22 +204,8 @@ app.use(
 async function start(): Promise<void> {
   await initDatabase();
 
-  // When official IBJA_API_KEY is unset, keep live gold/silver spot rates warm in background
-  if (!config.ibja.configured && config.spot.enabled) {
-    void refreshLiveSpotRates('startup')
-      .then((res) => {
-        console.log(`[SPOT] startup status=${res.status} — ${res.message}`);
-      })
-      .catch((err) => {
-        console.error('[SPOT] startup refresh failed:', err instanceof Error ? err.message : err);
-      });
-    const timer = setInterval(() => {
-      void refreshLiveSpotRates('auto-refresh').catch((err) => {
-        console.error('[SPOT] auto-refresh failed:', err instanceof Error ? err.message : err);
-      });
-    }, config.spot.cacheTtlMs);
-    timer.unref();
-  }
+  // When official IBJA_API_KEY is unset, keep gold/silver spot rates refreshed once per hour
+  const stopSpotScheduler = startHourlySpotRateScheduler();
 
   const server = app.listen(config.port, () => {
     console.log(`[SERVER] Bajrang Jewellers running on http://localhost:${config.port} (${config.nodeEnv})`);
@@ -227,6 +213,7 @@ async function start(): Promise<void> {
 
   const shutdown = (signal: string) => {
     console.log(`[SERVER] Received ${signal}, shutting down cleanly...`);
+    stopSpotScheduler();
     server.close(() => {
       void closeDatabase().finally(() => process.exit(0));
     });

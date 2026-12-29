@@ -186,84 +186,88 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
         </div>
       </section>
 
-      {/* 3. Full 50/50 Craftsmanship / Atelier Split Band */}
-      <section className="mt-8 grid lg:grid-cols-2">
-        <div className="aspect-[4/3] w-full overflow-hidden bg-[#140505] lg:aspect-auto lg:min-h-[560px]">
+      {/* 3. Our Showroom — Full Split Band with Real Showroom Photo */}
+      <section className="mt-8 grid items-stretch border-y border-[#D6B876]/12 bg-[#140505] lg:grid-cols-12">
+        <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#140505] lg:col-span-7 lg:self-center">
           <img
-            src="/images/workshop-artisan.webp"
+            src="/images/showroom.webp"
             alt={t.home.workshopAlt}
-            width={750}
-            height={1000}
+            width={1600}
+            height={900}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover"
+            className="h-full w-full object-contain object-center bg-[#140505]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1C0808]/30 via-transparent to-[#1C0808]/10"
           />
         </div>
 
-        <div className="flex flex-col items-center justify-center bg-[#230B0C] px-6 py-16 sm:px-12 lg:py-20">
+        <div className="flex flex-col items-center justify-center bg-[#230B0C] px-4 py-9 sm:px-8 sm:py-10 lg:col-span-5 lg:px-8 lg:py-7">
           <div className="w-full max-w-md">
             <p className="text-[10px] font-medium uppercase tracking-[0.28em] text-[#DFC17F]">
               {t.home.atelierEyebrow}
             </p>
-            <h2 className="font-display mt-2.5 text-3xl font-normal leading-tight text-[#F4E9E3] sm:text-4xl">
+            <h2 className="font-display mt-2 text-2xl font-normal leading-tight text-[#F4E9E3] sm:text-[34px]">
               {t.home.atelierHeading}
             </h2>
-            <p className="mt-2.5 text-xs font-light leading-relaxed text-[#CBB6AB]/85 sm:text-sm">
+            <p className="mt-2 text-xs font-light leading-relaxed text-[#CBB6AB]/85 sm:text-[13px]">
               {t.home.atelierSub}
             </p>
           </div>
 
-          <GlassCard glow className="mt-7 w-full max-w-md p-7 sm:p-9">
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-7">
-              <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#CBB6AB]/65">
+          <GlassCard glow className="mt-5 w-full max-w-md p-4 sm:p-6">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-6 sm:gap-y-5">
+              <div className="min-w-0">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/65">
                   {t.home.craftCard.leadLabel}
                 </dt>
-                <dd className="font-display mt-1.5 text-[15px] font-medium text-[#EAD9D0] font-numeric">
+                <dd className="font-display mt-1 text-[12px] leading-snug font-medium text-[#EAD9D0] font-numeric whitespace-nowrap sm:text-[15px]">
                   {t.home.craftCard.leadValue}
                 </dd>
               </div>
-              <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#CBB6AB]/65">
+              <div className="min-w-0">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/65">
                   {t.home.craftCard.depositLabel}
                 </dt>
-                <dd className="font-display mt-1.5 text-lg font-medium text-[#EAD9D0] font-numeric whitespace-nowrap">
+                <dd className="font-display mt-1 text-[14px] leading-snug font-medium text-[#EAD9D0] font-numeric sm:text-[16px]">
                   {t.home.craftCard.depositValue}
                 </dd>
               </div>
-              <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#CBB6AB]/65">
+              <div className="min-w-0">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/65">
                   {t.home.craftCard.metalsLabel}
                 </dt>
-                <dd className="font-display mt-1.5 text-lg font-medium text-[#EAD9D0] whitespace-nowrap">
+                <dd className="font-display mt-1 text-[14px] leading-snug font-medium text-[#EAD9D0] font-numeric sm:text-[16px]">
                   {t.home.craftCard.metalsValue}
                 </dd>
               </div>
-              <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#CBB6AB]/65">
+              <div className="min-w-0">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/65">
                   {t.home.craftCard.includesLabel}
                 </dt>
-                <dd className="font-display mt-1.5 text-lg font-medium text-[#EAD9D0] whitespace-nowrap">
+                <dd className="font-display mt-1 text-[14px] leading-snug font-medium text-[#EAD9D0] sm:text-[16px]">
                   {t.home.craftCard.includesValue}
                 </dd>
               </div>
             </dl>
 
             {rates && (
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-[#D6B876]/18 pt-5 text-[11px] text-[#CBB6AB] font-numeric">
-                <span>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[#D6B876]/18 pt-4 text-[11px] text-[#CBB6AB] font-numeric">
+                <span className="whitespace-nowrap">
                   22K <strong className="text-[#EAD9D0]">{formatINR(rates.gold22kPerGram)}</strong>
                   {t.rates.perGram}
                 </span>
-                <span>
+                <span className="whitespace-nowrap">
                   20K <strong className="text-[#EAD9D0]">{formatINR(rates.gold20kPerGram)}</strong>
                   {t.rates.perGram}
                 </span>
-                <span>
+                <span className="whitespace-nowrap">
                   18K <strong className="text-[#EAD9D0]">{formatINR(rates.gold18kPerGram)}</strong>
                   {t.rates.perGram}
                 </span>
-                <span className="rounded-full border border-[#DFC17F]/35 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#DFC17F]">
+                <span className="shrink-0 rounded-full border border-[#DFC17F]/35 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#DFC17F]">
                   {sourceTag}
                 </span>
               </div>

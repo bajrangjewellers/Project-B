@@ -88,12 +88,12 @@ export const config = {
       process.env.SHOP_ADDRESS ??
       'Main Road, near State Bank, Tentigaon, Mant, Mathura, Uttar Pradesh 281202, India'
     ).trim(),
-    hoursText: (process.env.SHOP_HOURS ?? 'Daily: 9:00 AM – 8:00 PM').trim(),
+    hoursText: (process.env.SHOP_HOURS ?? 'Daily: 10:00 AM – 8:00 PM').trim(),
     mapUrl: (process.env.SHOP_MAP_URL ?? 'https://maps.app.goo.gl/b97t55QPfgMKsGjt5').trim(),
     mapEmbedUrl: (process.env.SHOP_MAP_EMBED_URL ?? '').trim(),
     lat: Number.isFinite(parsedLat) ? parsedLat : 27.727904,
     lng: Number.isFinite(parsedLng) ? parsedLng : 77.7369161,
-    openTime: (process.env.SHOP_OPEN_TIME ?? '09:00').trim(),
+    openTime: (process.env.SHOP_OPEN_TIME ?? '10:00').trim(),
     closeTime: (process.env.SHOP_CLOSE_TIME ?? '20:00').trim(),
     closedDays: (process.env.SHOP_CLOSED_DAYS ?? '')
       .split(',')
@@ -137,7 +137,12 @@ export const config = {
       const n = Number(process.env.SPOT_IMPORT_DUTY_FACTOR ?? '1.15');
       return Number.isFinite(n) && n >= 0.8 && n <= 1.6 ? n : 1.15;
     })(),
-    cacheTtlMs: 60 * 1000,
+    // Refresh interval in milliseconds (default 1 hour; override with SPOT_CACHE_MINUTES)
+    cacheTtlMs: (() => {
+      const minutes = Number(process.env.SPOT_CACHE_MINUTES ?? '60');
+      const clamped = Number.isFinite(minutes) && minutes >= 1 && minutes <= 1440 ? minutes : 60;
+      return Math.round(clamped * 60 * 1000);
+    })(),
   },
 
   cronSecret: rawCronSecret,

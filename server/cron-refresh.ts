@@ -18,7 +18,7 @@ async function main(): Promise<void> {
   await initDatabase();
   const result = config.ibja.configured
     ? await refreshRatesFromIbja('cron-cli')
-    : await refreshLiveSpotRates('cron-cli');
+    : await refreshLiveSpotRates('cron-cli', { force: true });
   console.log(`[CRON] status=${result.status} saved=${result.recordsSaved} msg=${result.message}`);
   await closeDatabase();
   process.exit(result.status === 'error' ? 1 : 0);

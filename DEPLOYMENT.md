@@ -86,12 +86,12 @@ The jewellery catalog on `/collection` and the featured strip on `/` are powered
    | `SHOP_WHATSAPP_NUMBER` | `919720620111` |
    | `SHOP_PHONE` | `+91 97206 20111` |
    | `SHOP_ADDRESS` | `Main Road, near State Bank, Tentigaon, Mant, Mathura, Uttar Pradesh 281202, India` |
-   | `SHOP_HOURS` | `Daily: 9:00 AM – 8:00 PM` |
+   | `SHOP_HOURS` | `Daily: 10:00 AM – 8:00 PM` |
    | `SHOP_MAP_URL` | `https://maps.app.goo.gl/b97t55QPfgMKsGjt5` |
    | `SHOP_LAT` | `27.727904` |
    | `SHOP_LNG` | `77.7369161` |
    | `SHOP_MAP_EMBED_URL` | Optional override `<iframe src="...">` URL (keyless coordinate embed is enabled by default) |
-   | `SHOP_OPEN_TIME` | `09:00` (24-hour IST format) |
+   | `SHOP_OPEN_TIME` | `10:00` (24-hour IST format) |
    | `SHOP_CLOSE_TIME` | `20:00` (24-hour IST format) |
    | `SHOP_CLOSED_DAYS` | Leave blank for open daily (or `0` for Sunday, `2` for Tuesday) |
    | `DB_HOST` | `localhost` (or the host shown in hPanel Databases) |
