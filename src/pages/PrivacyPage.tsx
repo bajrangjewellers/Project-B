@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Phone } from 'lucide-react';
 import { GlassCard } from '../components/GlassCard';
 import { PageMeta } from '../components/PageMeta';
+import { Reveal } from '../components/Reveal';
 import { buildTelUrl, DEFAULT_SHOP_DETAILS, localizeShopValue } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { ShopInfo } from '../types';
@@ -35,6 +36,7 @@ export function PrivacyPage({ shop }: PrivacyPageProps) {
           {t.privacy.intro}
         </p>
 
+        <Reveal>
         <GlassCard className="mt-8 space-y-6 rounded-2xl p-6 sm:p-8">
           {t.privacy.sections.map((section) => (
             <div key={section.title} className="space-y-2 border-b border-[#D6B876]/14 pb-5 last:border-b-0 last:pb-0">
@@ -59,6 +61,7 @@ export function PrivacyPage({ shop }: PrivacyPageProps) {
             </a>
           </div>
         </GlassCard>
+        </Reveal>
 
         <div className="mt-8">
           <Link

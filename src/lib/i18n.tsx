@@ -10,6 +10,7 @@ const TRANSLATIONS = {
     nav: {
       home: 'Home',
       collection: 'Collection',
+      about: 'About',
       calculator: 'Calculator',
       contact: 'Contact',
       menuOpen: 'Open navigation menu',
@@ -310,6 +311,7 @@ const TRANSLATIONS = {
     nav: {
       home: 'होम',
       collection: 'कलेक्शन',
+      about: 'परिचय',
       calculator: 'कैलकुलेटर',
       contact: 'संपर्क',
       menuOpen: 'मेनू खोलें',

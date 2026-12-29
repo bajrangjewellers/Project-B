@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { GlassCard } from '../components/GlassCard';
 import { PageMeta } from '../components/PageMeta';
+import { Reveal } from '../components/Reveal';
 import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { api } from '../lib/api';
 import {
@@ -238,6 +239,7 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
           </section>
 
           {/* Contact options */}
+          <Reveal>
           <section className="mt-14 grid gap-5 sm:mt-16 md:grid-cols-3 lg:gap-6">
             <GlassCard className="group flex flex-col justify-between rounded-2xl p-7 transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#25D366]/45">
               <div>
@@ -328,9 +330,11 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
               </div>
             </GlassCard>
           </section>
+          </Reveal>
 
           {/* 4. Split Enquiry Form + Live WhatsApp Chat Card Preview */}
-          <section id="enquiry-section" className="mt-24 grid items-start gap-10 lg:grid-cols-12">
+          <Reveal>
+          <section id="enquiry-section" className="mt-24 scroll-mt-32 lg:scroll-mt-36 grid items-start gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5 space-y-6">
               <div>
                 <h2 className="font-display text-4xl font-normal leading-[1.06] text-[#F4E9E3] sm:text-5xl">
@@ -540,6 +544,7 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
               </form>
             </GlassCard>
           </section>
+          </Reveal>
         </div>
       </div>
     </>

@@ -30,12 +30,27 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const isAboutActive = location.pathname === '/' && location.hash === '#our-showroom';
+  const isHomeActive = location.pathname === '/' && !isAboutActive;
+
   const links = [
-    { to: '/', label: t.nav.home, end: true },
-    { to: '/collection', label: t.nav.collection },
-    { to: '/calculator', label: t.nav.calculator },
-    { to: '/contact', label: t.nav.contact },
+    { key: 'home', to: '/', label: t.nav.home, end: true, activeOverride: isHomeActive },
+    { key: 'collection', to: '/collection', label: t.nav.collection },
+    { key: 'about', to: '/#our-showroom', label: t.nav.about, activeOverride: isAboutActive },
+    { key: 'calculator', to: '/calculator', label: t.nav.calculator },
+    { key: 'contact', to: '/contact', label: t.nav.contact },
   ];
+
+  const handleLinkClick = (to: string) => {
+    setMenuOpen(false);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = reduced ? 'auto' : 'smooth';
+    if (to === '/#our-showroom' && location.pathname === '/') {
+      document.getElementById('our-showroom')?.scrollIntoView({ behavior, block: 'start' });
+    } else if (to === '/' && location.pathname === '/') {
+      window.scrollTo({ top: 0, behavior });
+    }
+  };
 
   return (
     <header className="sticky top-0 z-40 px-3 pt-2.5 sm:px-5 lg:pt-3.5">
@@ -52,6 +67,7 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
           {/* Left: Italic Gold Wordmark (+ custom logo when uploaded) */}
           <Link
             to="/"
+            onClick={() => handleLinkClick('/')}
             className="flex shrink-0 items-center gap-2 sm:gap-2.5 group focus-visible:rounded-full"
           >
             {hasCustomLogo && (
@@ -68,19 +84,21 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
           </Link>
 
           {/* Center: Clean Editorial Nav Links on Tablet & Desktop */}
-          <nav className="hidden md:flex items-center gap-4 lg:gap-7" aria-label={t.nav.mainAria}>
+          <nav className="hidden md:flex items-center gap-3 lg:gap-6" aria-label={t.nav.mainAria}>
             {links.map((link) => (
               <NavLink
-                key={link.to}
+                key={link.key}
                 to={link.to}
                 end={link.end}
-                className={({ isActive }) =>
-                  `relative py-1 text-[10.5px] lg:text-[11px] font-medium uppercase tracking-[0.14em] lg:tracking-[0.2em] whitespace-nowrap transition-colors ${
-                    isActive
+                onClick={() => handleLinkClick(link.to)}
+                className={({ isActive }) => {
+                  const active = link.activeOverride !== undefined ? link.activeOverride : isActive;
+                  return `relative py-1 text-[10.5px] lg:text-[11px] font-medium uppercase tracking-[0.12em] lg:tracking-[0.18em] whitespace-nowrap transition-colors ${
+                    active
                       ? 'text-[#F4E9E3] after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:bg-[#DFC17F]'
                       : 'text-[#CBB6AB]/80 hover:text-[#DFC17F]'
-                  }`
-                }
+                  }`;
+                }}
               >
                 {link.label}
               </NavLink>
@@ -120,17 +138,18 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
             <div className="flex flex-col gap-1">
               {links.map((link) => (
                 <NavLink
-                  key={link.to}
+                  key={link.key}
                   to={link.to}
                   end={link.end}
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) =>
-                    `rounded-xl px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] transition-colors ${
-                      isActive
+                  onClick={() => handleLinkClick(link.to)}
+                  className={({ isActive }) => {
+                    const active = link.activeOverride !== undefined ? link.activeOverride : isActive;
+                    return `rounded-xl px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] transition-colors ${
+                      active
                         ? 'bg-[#DFC17F]/16 text-[#DFC17F] border border-[#DFC17F]/30'
                         : 'text-[#EAD9D0] hover:bg-[#DFC17F]/10 border border-transparent'
-                    }`
-                  }
+                    }`;
+                  }}
                 >
                   {link.label}
                 </NavLink>

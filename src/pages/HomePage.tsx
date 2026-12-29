@@ -5,6 +5,7 @@ import { GlassCard } from '../components/GlassCard';
 import { PageMeta } from '../components/PageMeta';
 import { ProductCard } from '../components/ProductCard';
 import { QuickViewModal } from '../components/QuickViewModal';
+import { Reveal } from '../components/Reveal';
 import { DEFAULT_SHOP_DETAILS, formatINR } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { ProductItem, RatesSnapshot, ShopInfo } from '../types';
@@ -101,52 +102,56 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
       </section>
 
       {/* 2. THE COLLECTION Horizontal Editorial Strip */}
-      <section className="py-12 sm:py-16">
-        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
-          <h2 className="text-center text-2xl font-light uppercase tracking-[0.34em] text-[#EAD9D0] sm:text-3xl lg:text-[42px]">
-            {t.home.collectionHeading}
-          </h2>
-        </div>
-
-        <div className="mt-10 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-4 sm:scroll-px-6 lg:scroll-px-8">
-          <div className="mx-auto flex max-w-[1240px] gap-6 px-4 pb-4 sm:gap-7 sm:px-6 lg:px-8">
-            {carouselProducts.map((item, idx) => (
-              <ProductCard
-                key={item.id}
-                product={item}
-                whatsappNumber={whatsappNumber}
-                onQuickView={setSelected}
-                index={idx}
-                variant="carousel"
-              />
-            ))}
+      <Reveal>
+        <section className="py-12 sm:py-16">
+          <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <h2 className="text-center text-2xl font-light uppercase tracking-[0.34em] text-[#EAD9D0] sm:text-3xl lg:text-[42px]">
+              {t.home.collectionHeading}
+            </h2>
           </div>
-        </div>
 
-        <div className="mt-7 text-center">
-          <Link
-            to="/collection"
-            className="inline-flex items-center gap-2 rounded-full border border-[#EAD9D0]/22 px-6 py-2.5 text-[11px] font-medium uppercase tracking-[0.2em] text-[#EAD9D0]/88 transition hover:border-[#DFC17F] hover:text-[#DFC17F]"
-          >
-            <span>{t.home.viewAll}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </section>
+          <div className="mt-10 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-4 sm:scroll-px-6 lg:scroll-px-8">
+            <div className="mx-auto flex max-w-[1240px] gap-6 px-4 pb-4 sm:gap-7 sm:px-6 lg:px-8">
+              {carouselProducts.map((item, idx) => (
+                <ProductCard
+                  key={item.id}
+                  product={item}
+                  whatsappNumber={whatsappNumber}
+                  onQuickView={setSelected}
+                  index={idx}
+                  variant="carousel"
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-7 text-center">
+            <Link
+              to="/collection"
+              className="inline-flex items-center gap-2 rounded-full border border-[#EAD9D0]/22 px-6 py-2.5 text-[11px] font-medium uppercase tracking-[0.2em] text-[#EAD9D0]/88 transition hover:border-[#DFC17F] hover:text-[#DFC17F]"
+            >
+              <span>{t.home.viewAll}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </section>
+      </Reveal>
 
       {/* 2B. Shop by Category — Sharp-Corner Editorial 4-Column Row */}
       <section className="mx-auto max-w-[1240px] px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-        <div className="text-center">
-          <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-[#DFC17F]">
-            {t.home.categoriesEyebrow}
-          </p>
-          <h2 className="font-display mt-3 text-3xl font-normal text-[#F4E9E3] sm:text-4xl lg:text-5xl">
-            {t.home.categoriesHeading}
-          </h2>
-          <p className="mx-auto mt-3 max-w-md text-xs font-light text-[#CBB6AB]/82 sm:text-sm">
-            {t.home.categoriesHint}
-          </p>
-        </div>
+        <Reveal>
+          <div className="text-center">
+            <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-[#DFC17F]">
+              {t.home.categoriesEyebrow}
+            </p>
+            <h2 className="font-display mt-3 text-3xl font-normal text-[#F4E9E3] sm:text-4xl lg:text-5xl">
+              {t.home.categoriesHeading}
+            </h2>
+            <p className="mx-auto mt-3 max-w-md text-xs font-light text-[#CBB6AB]/82 sm:text-sm">
+              {t.home.categoriesHint}
+            </p>
+          </div>
+        </Reveal>
 
         <div className="mt-10 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {(
@@ -156,39 +161,43 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
               { key: 'earrings', img: '/images/earrings-jhumka.webp' },
               { key: 'bangles', img: '/images/bangles-kada.webp' },
             ] as const
-          ).map((cat) => (
-            <Link
-              key={cat.key}
-              to={`/collection?category=${cat.key}`}
-              className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFC17F]"
-            >
-              <div className="aspect-[4/5] w-full overflow-hidden rounded-none bg-[#0E0404]">
-                <img
-                  src={cat.img}
-                  alt={t.categories[cat.key]}
-                  width={750}
-                  height={1000}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                />
-              </div>
-              <div className="pt-3.5">
-                <h3 className="font-display text-xl font-normal text-[#F2E7E1] transition-colors group-hover:text-[#DFC17F] sm:text-2xl">
-                  {t.categories[cat.key]}
-                </h3>
-                <p className="mt-0.5 text-xs font-light text-[#CBB6AB]/75">
-                  {t.home.categoryCaptions[cat.key]}
-                </p>
-              </div>
-            </Link>
+          ).map((cat, idx) => (
+            <Reveal key={cat.key} delay={idx * 0.06}>
+              <Link
+                to={`/collection?category=${cat.key}`}
+                className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFC17F]"
+              >
+                <div className="aspect-[4/5] w-full overflow-hidden rounded-none bg-[#0E0404]">
+                  <img
+                    src={cat.img}
+                    alt={t.categories[cat.key]}
+                    width={750}
+                    height={1000}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                  />
+                </div>
+                <div className="pt-3.5">
+                  <h3 className="font-display text-xl font-normal text-[#F2E7E1] transition-colors group-hover:text-[#DFC17F] sm:text-2xl">
+                    {t.categories[cat.key]}
+                  </h3>
+                  <p className="mt-0.5 text-xs font-light text-[#CBB6AB]/75">
+                    {t.home.categoryCaptions[cat.key]}
+                  </p>
+                </div>
+              </Link>
+            </Reveal>
           ))}
         </div>
       </section>
 
-      {/* 3. Our Showroom — Full Split Band with Real Showroom Photo */}
-      <section className="mt-8 grid items-stretch border-y border-[#D6B876]/12 bg-[#140505] lg:grid-cols-12">
-        <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#140505] lg:col-span-7 lg:self-center">
+      {/* 3. Our Showroom — Full Split Band with Real Showroom Photo (About anchor) */}
+      <section
+        id="our-showroom"
+        className="mt-8 scroll-mt-32 lg:scroll-mt-36 grid items-stretch border-y border-[#D6B876]/12 bg-[#140505] lg:grid-cols-12"
+      >
+        <Reveal className="relative aspect-[16/9] w-full overflow-hidden bg-[#140505] lg:col-span-7 lg:self-center">
           <img
             src="/images/showroom.webp"
             alt={t.home.workshopAlt}
@@ -202,9 +211,9 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1C0808]/30 via-transparent to-[#1C0808]/10"
           />
-        </div>
+        </Reveal>
 
-        <div className="flex flex-col items-center justify-center bg-[#230B0C] px-4 py-9 sm:px-8 sm:py-10 lg:col-span-5 lg:px-8 lg:py-7">
+        <Reveal delay={0.08} className="flex flex-col items-center justify-center bg-[#230B0C] px-4 py-9 sm:px-8 sm:py-10 lg:col-span-5 lg:px-8 lg:py-7">
           <div className="w-full max-w-md">
             <p className="text-[10px] font-medium uppercase tracking-[0.28em] text-[#DFC17F]">
               {t.home.atelierEyebrow}
@@ -273,43 +282,46 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
               </div>
             )}
           </GlassCard>
-        </div>
+        </Reveal>
       </section>
 
       {/* Store promises */}
       <section className="mx-auto max-w-[1240px] px-4 pt-16 sm:px-6 sm:pt-20 lg:px-8">
-        <p className="text-center text-[10px] font-medium uppercase tracking-[0.3em] text-[#DFC17F]">
-          {t.home.promisesEyebrow}
-        </p>
+        <Reveal>
+          <p className="text-center text-[10px] font-medium uppercase tracking-[0.3em] text-[#DFC17F]">
+            {t.home.promisesEyebrow}
+          </p>
+        </Reveal>
         <div className="mt-8 grid gap-5 md:grid-cols-3">
           {t.home.promises.map((item, idx) => (
-            <div
-              key={item.title}
-              className="rounded-2xl border border-[#D6B876]/18 bg-[#220B0C]/65 p-7"
-            >
-              <span className="text-[11px] font-semibold tracking-[0.2em] text-[#DFC17F]/75 font-numeric">
-                0{idx + 1}
-              </span>
-              <h3 className="font-display mt-3 text-2xl font-normal text-[#F4E9E3]">
-                {item.title}
-              </h3>
-              <p className="mt-2.5 text-xs font-light leading-relaxed text-[#CBB6AB]/82 sm:text-[13px]">
-                {item.body}
-              </p>
-            </div>
+            <Reveal key={item.title} delay={idx * 0.08}>
+              <div className="h-full rounded-2xl border border-[#D6B876]/18 bg-[#220B0C]/65 p-7">
+                <span className="text-[11px] font-semibold tracking-[0.2em] text-[#DFC17F]/75 font-numeric">
+                  0{idx + 1}
+                </span>
+                <h3 className="font-display mt-3 text-2xl font-normal text-[#F4E9E3]">
+                  {item.title}
+                </h3>
+                <p className="mt-2.5 text-xs font-light leading-relaxed text-[#CBB6AB]/82 sm:text-[13px]">
+                  {item.body}
+                </p>
+              </div>
+            </Reveal>
           ))}
         </div>
       </section>
 
       {/* 4. Centered Italic Pull Quote */}
-      <section className="mx-auto max-w-2xl px-6 py-20 text-center sm:py-24">
-        <blockquote className="font-display italic text-2xl font-normal leading-snug text-[#EAD9D0] sm:text-4xl">
-          {t.home.quote}
-        </blockquote>
-        <p className="mt-6 text-[10px] font-semibold uppercase tracking-[0.28em] text-[#CBB6AB]/72">
-          {t.home.quoteAttr}
-        </p>
-      </section>
+      <Reveal>
+        <section className="mx-auto max-w-2xl px-6 py-20 text-center sm:py-24">
+          <blockquote className="font-display italic text-2xl font-normal leading-snug text-[#EAD9D0] sm:text-4xl">
+            {t.home.quote}
+          </blockquote>
+          <p className="mt-6 text-[10px] font-semibold uppercase tracking-[0.28em] text-[#CBB6AB]/72">
+            {t.home.quoteAttr}
+          </p>
+        </section>
+      </Reveal>
 
       <QuickViewModal
         product={selected}

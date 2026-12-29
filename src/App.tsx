@@ -33,11 +33,20 @@ function AnimatedRoutes({
   const location = useLocation();
 
   useEffect(() => {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (location.hash) {
       const targetId = location.hash.slice(1);
-      const timer = window.setTimeout(() => {
-        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
-      }, 160);
+      const scrollToTarget = (triesLeft: number) => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+          return;
+        }
+        if (triesLeft > 0) {
+          window.requestAnimationFrame(() => scrollToTarget(triesLeft - 1));
+        }
+      };
+      const timer = window.setTimeout(() => scrollToTarget(10), 120);
       return () => window.clearTimeout(timer);
     }
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -53,6 +62,7 @@ function AnimatedRoutes({
             element={<HomePage products={products} rates={rates} shop={shop} />}
           />
           <Route path="/index.html" element={<Navigate to="/" replace />} />
+          <Route path="/about" element={<Navigate to="/#our-showroom" replace />} />
           <Route
             path="/collection"
             element={<CollectionPage products={products} shop={shop} />}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { GlassCard } from '../components/GlassCard';
 import { PageMeta } from '../components/PageMeta';
+import { Reveal } from '../components/Reveal';
 import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { api } from '../lib/api';
 import { buildWhatsAppUrl, DEFAULT_SHOP_DETAILS, formatINR, formatUpdatedTime } from '../lib/format';
@@ -252,6 +253,7 @@ export function CalculatorPage({
           </p>
         </div>
 
+        <Reveal y={14}>
         <GlassCard glow className="mt-7 rounded-2xl p-5 sm:p-8">
           {/* Live source bar + manual refresh button */}
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#D6B876]/16 pb-3.5 text-xs">
@@ -560,16 +562,19 @@ export function CalculatorPage({
             </div>
           )}
         </GlassCard>
+        </Reveal>
 
         {/* Compact Live Reference Summary */}
         {rates && rates.source !== 'UNAVAILABLE' && (
-          <div className="mt-5 text-center text-[11px] text-[#CBB6AB]/75 font-numeric">
-            <span className="text-[#DFC17F]/80">{t.calculator.rateRefLabel}:</span>{' '}
-            24K {formatINR(rates.gold24kPerGram)} · 22K {formatINR(rates.gold22kPerGram)} · 20K{' '}
-            {formatINR(rates.gold20kPerGram)} · 18K {formatINR(rates.gold18kPerGram)} ·{' '}
-            {t.rates.labelSilver} {formatINR(rates.silverPerGram, 2)}
-            {t.rates.perGram}
-          </div>
+          <Reveal delay={0.08}>
+            <div className="mt-5 text-center text-[11px] text-[#CBB6AB]/75 font-numeric">
+              <span className="text-[#DFC17F]/80">{t.calculator.rateRefLabel}:</span>{' '}
+              24K {formatINR(rates.gold24kPerGram)} · 22K {formatINR(rates.gold22kPerGram)} · 20K{' '}
+              {formatINR(rates.gold20kPerGram)} · 18K {formatINR(rates.gold18kPerGram)} ·{' '}
+              {t.rates.labelSilver} {formatINR(rates.silverPerGram, 2)}
+              {t.rates.perGram}
+            </div>
+          </Reveal>
         )}
       </section>
     </>

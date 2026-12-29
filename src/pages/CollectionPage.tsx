@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { ProductCard } from '../components/ProductCard';
 import { QuickViewModal } from '../components/QuickViewModal';
+import { Reveal } from '../components/Reveal';
 import { DEFAULT_SHOP_DETAILS } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { ProductCategory, ProductItem, ShopInfo } from '../types';
@@ -90,32 +91,35 @@ export function CollectionPage({ products, shop }: CollectionPageProps) {
         ) : (
           <div className="mt-12 grid grid-cols-1 gap-x-8 gap-y-12 sm:mt-14 sm:grid-cols-2 sm:gap-y-14 lg:grid-cols-3">
             {filtered.map((item, idx) => (
-              <ProductCard
-                key={item.id}
-                product={item}
-                whatsappNumber={whatsappNumber}
-                onQuickView={setSelected}
-                index={idx}
-                variant="gallery"
-              />
+              <Reveal key={item.id} delay={Math.min((idx % 3) * 0.06, 0.12)}>
+                <ProductCard
+                  product={item}
+                  whatsappNumber={whatsappNumber}
+                  onQuickView={setSelected}
+                  index={idx}
+                  variant="gallery"
+                />
+              </Reveal>
             ))}
           </div>
         )}
 
-        <div className="mx-auto mt-24 max-w-md text-center">
-          <h2 className="font-display italic text-3xl font-normal text-[#DFC17F] sm:text-4xl">
-            {t.collection.bespokeTitle}
-          </h2>
-          <p className="mt-3 text-sm font-light leading-relaxed text-[#CBB6AB]">
-            {t.collection.bespokeBody}
-          </p>
-          <Link
-            to="/contact"
-            className="mt-7 inline-flex items-center justify-center rounded-full border border-[#EAD9D0]/24 px-7 py-2.5 text-[11px] font-medium uppercase tracking-[0.2em] text-[#EAD9D0] transition hover:border-[#DFC17F] hover:text-[#DFC17F]"
-          >
-            {t.collection.bespokeCta}
-          </Link>
-        </div>
+        <Reveal>
+          <div className="mx-auto mt-24 max-w-md text-center">
+            <h2 className="font-display italic text-3xl font-normal text-[#DFC17F] sm:text-4xl">
+              {t.collection.bespokeTitle}
+            </h2>
+            <p className="mt-3 text-sm font-light leading-relaxed text-[#CBB6AB]">
+              {t.collection.bespokeBody}
+            </p>
+            <Link
+              to="/contact"
+              className="mt-7 inline-flex items-center justify-center rounded-full border border-[#EAD9D0]/24 px-7 py-2.5 text-[11px] font-medium uppercase tracking-[0.2em] text-[#EAD9D0] transition hover:border-[#DFC17F] hover:text-[#DFC17F]"
+            >
+              {t.collection.bespokeCta}
+            </Link>
+          </div>
+        </Reveal>
       </section>
 
       <QuickViewModal

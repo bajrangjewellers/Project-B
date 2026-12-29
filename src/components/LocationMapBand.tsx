@@ -1,5 +1,6 @@
 import { ExternalLink, MapPin, Phone } from 'lucide-react';
 import { GlassCard } from './GlassCard';
+import { Reveal } from './Reveal';
 import { WhatsAppIcon } from './WhatsAppIcon';
 import {
   buildMapEmbedUrl,
@@ -45,8 +46,9 @@ export function LocationMapBand({ shop }: LocationMapBandProps) {
     <section
       id="google-map-location"
       aria-label={t.footer.locationTitle}
-      className="mx-auto w-full max-w-7xl px-4 pb-10 sm:px-6 lg:px-8"
+      className="mx-auto w-full max-w-7xl scroll-mt-32 lg:scroll-mt-36 px-4 pb-10 sm:px-6 lg:px-8"
     >
+      <Reveal>
       <GlassCard className="overflow-hidden p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
@@ -116,6 +118,7 @@ export function LocationMapBand({ shop }: LocationMapBandProps) {
           )}
         </div>
       </GlassCard>
+      </Reveal>
     </section>
   );
 }
