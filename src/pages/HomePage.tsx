@@ -79,11 +79,7 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
             <span>{t.home.heroLine2}</span>
           </h1>
 
-          <p className="mx-auto mt-7 max-w-lg text-[13.5px] font-light leading-relaxed text-[#E7D8D0]/86 sm:text-[15.5px]">
-            {t.home.heroSub}
-          </p>
-
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-3.5">
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
             <Link
               to="/collection"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-[#DFC17F] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#1C0808] transition hover:bg-[#EAD19A] sm:text-[12px]"

@@ -1,3 +1,4 @@
+import { fetchHourlySpotFallback } from './ratesFallback';
 import type {
   CalculateResponse,
   CaratKey,
@@ -18,7 +19,9 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     },
     ...init,
   });
-  const data = (await res.json().catch(() => ({}))) as T & {
+  const contentType = res.headers.get('content-type') ?? '';
+  const isJson = contentType.includes('application/json');
+  const data = (isJson ? await res.json().catch(() => ({})) : {}) as T & {
     message?: string | { en: string; hi: string };
     error?: string;
   };
@@ -34,12 +37,32 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     err.status = res.status;
     throw err;
   }
+  if (!isJson) {
+    throw new Error(`Expected JSON from ${url}, got ${contentType || 'non-JSON'}`);
+  }
   return data;
+}
+
+const VALID_RATE_SOURCES = new Set(['LIVE_SPOT', 'IBJA', 'MANUAL', 'UNAVAILABLE']);
+
+async function getRatesWithFallback(): Promise<RatesSnapshot> {
+  try {
+    const data = await fetchJson<RatesSnapshot>('/api/rates');
+    if (data && typeof data.source === 'string' && VALID_RATE_SOURCES.has(data.source)) {
+      return data;
+    }
+    throw new Error('Unexpected /api/rates payload');
+  } catch (err) {
+    console.warn('[rates] /api/rates unavailable, using hourly spot fallback:', (err as Error).message);
+    const fallback = await fetchHourlySpotFallback();
+    if (fallback) return fallback;
+    throw err;
+  }
 }
 
 export const api = {
   getShop: () => fetchJson<ShopInfo>('/api/shop'),
-  getRates: () => fetchJson<RatesSnapshot>('/api/rates'),
+  getRates: () => getRatesWithFallback(),
   getProducts: (category?: ProductCategory | 'all', featured?: boolean) => {
     const params = new URLSearchParams();
     if (category && category !== 'all') params.set('category', category);

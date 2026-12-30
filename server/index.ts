@@ -19,7 +19,7 @@ const CSP_HEADER = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' https://cdn.sanity.io",
-  "connect-src 'self'",
+  "connect-src 'self' https://api.gold-api.com https://api.frankfurter.dev",
   'frame-src https://maps.google.com https://www.google.com',
   "frame-ancestors 'self'",
   "base-uri 'self'",

@@ -21,13 +21,14 @@ export function RateStrip({ rates, loading }: RateStripProps) {
           ? t.rates.sourceManual
           : t.rates.sourceUnavailable;
 
-  const isUnavailable = rates?.source === 'UNAVAILABLE';
+  const isUnavailable = !rates || rates.source === 'UNAVAILABLE';
+  const showBadge = Boolean(rates) || !loading;
 
   const badgeTone = isUnavailable
     ? 'border-[#CBB6AB]/30 bg-[#2C1414]/70 text-[#CBB6AB]'
-    : rates?.isOld
+    : rates.isOld
       ? 'border-amber-400/50 bg-amber-500/18 text-amber-200'
-      : rates?.isLiveSpot
+      : rates.isLiveSpot
         ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200'
         : 'border-[#DFC17F]/45 bg-[#DFC17F]/14 text-[#E5CD96]';
 
@@ -56,7 +57,7 @@ export function RateStrip({ rates, loading }: RateStripProps) {
       aria-label={t.rates.ratesTitle}
       title={tooltip}
     >
-      {rates && (
+      {showBadge && (
         <span
           className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-1.5 lg:px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${badgeTone}`}
         >
@@ -70,8 +71,8 @@ export function RateStrip({ rates, loading }: RateStripProps) {
               />
             )
           )}
-          {sourceLabel}
-          {!isUnavailable && rates.isOld && ` · ${t.rates.oldBadge}`}
+          {rates ? sourceLabel : t.rates.sourceUnavailable}
+          {rates && !isUnavailable && rates.isOld && ` · ${t.rates.oldBadge}`}
         </span>
       )}
 
