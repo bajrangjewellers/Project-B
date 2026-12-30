@@ -1,4 +1,5 @@
 import { fetchHourlySpotFallback } from './ratesFallback';
+import { fetchSanityCollectionFallback } from './sanityFallback';
 import type {
   CalculateResponse,
   CaratKey,
@@ -60,18 +61,32 @@ async function getRatesWithFallback(): Promise<RatesSnapshot> {
   }
 }
 
+async function getProductsWithFallback(
+  category?: ProductCategory | 'all',
+  featured?: boolean,
+): Promise<{ products: ProductItem[]; source?: string }> {
+  const params = new URLSearchParams();
+  if (category && category !== 'all') params.set('category', category);
+  if (featured) params.set('featured', 'true');
+  const qs = params.toString();
+  try {
+    const data = await fetchJson<{ products: ProductItem[]; source?: string }>(
+      `/api/products${qs ? `?${qs}` : ''}`,
+    );
+    if (data && Array.isArray(data.products)) return data;
+    throw new Error('Unexpected /api/products payload');
+  } catch (err) {
+    const fallback = await fetchSanityCollectionFallback(category, featured);
+    if (fallback) return fallback;
+    throw err;
+  }
+}
+
 export const api = {
   getShop: () => fetchJson<ShopInfo>('/api/shop'),
   getRates: () => getRatesWithFallback(),
-  getProducts: (category?: ProductCategory | 'all', featured?: boolean) => {
-    const params = new URLSearchParams();
-    if (category && category !== 'all') params.set('category', category);
-    if (featured) params.set('featured', 'true');
-    const qs = params.toString();
-    return fetchJson<{ products: ProductItem[]; source?: string }>(
-      `/api/products${qs ? `?${qs}` : ''}`,
-    );
-  },
+  getProducts: (category?: ProductCategory | 'all', featured?: boolean) =>
+    getProductsWithFallback(category, featured),
   calculateMetal: (metal: MetalKey, carat: CaratKey | '999', grams: string) =>
     fetchJson<CalculateResponse>('/api/calculate', {
       method: 'POST',
