@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -20,6 +20,7 @@ import {
   buildTelUrl,
   buildWhatsAppUrl,
   cleanPhoneDigits,
+  computeShopStatus,
   DEFAULT_SHOP_DETAILS,
   formatINR,
   localizeShopValue,
@@ -40,11 +41,24 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
   const [website, setWebsite] = useState('');
   const [quickReplyIndex, setQuickReplyIndex] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [now, setNow] = useState(() => new Date());
   const [formNotice, setFormNotice] = useState<
     | { type: 'ok'; key: 'saved' | 'waOnly' }
     | { type: 'err'; key: 'empty'; custom?: { en: string; hi: string } }
     | null
   >(null);
+
+  useEffect(() => {
+    const sync = () => setNow(new Date());
+    const id = window.setInterval(sync, 60_000);
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('focus', sync);
+    };
+  }, []);
 
   const activeTopic =
     topicIndex !== null ? t.contact.topics[topicIndex] ?? '' : '';
@@ -70,8 +84,14 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
   );
   const hasPhone = cleanPhoneDigits(phone).length > 0;
   const mapUrl = buildMapSearchUrl(rawAddress, shop?.mapUrl ?? DEFAULT_SHOP_DETAILS.mapUrl);
-  const isOpen = Boolean(shop?.status.isOpen);
-  const istTime = shop?.status.istTime ?? '';
+  const liveStatus = computeShopStatus(
+    shop?.status.openTime ?? DEFAULT_SHOP_DETAILS.openTime,
+    shop?.status.closeTime ?? DEFAULT_SHOP_DETAILS.closeTime,
+    shop?.status.closedDays ?? [],
+    now,
+  );
+  const isOpen = liveStatus.isOpen;
+  const istTime = liveStatus.istTime;
 
   const waMessage =
     name.trim() || activeTopic || activeEnquiry.trim()

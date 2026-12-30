@@ -6,6 +6,7 @@ export interface ShopStatus {
   hoursLabel: string;
   openTime: string;
   closeTime: string;
+  closedDays: number[];
   istTime: string;
 }
 
@@ -44,7 +45,7 @@ export function getShopStatus(now = new Date()): ShopStatus {
   };
   const weekday = weekdayMap[weekdayStr] ?? 1;
 
-  const openMin = parseMinutes(config.shop.openTime) ?? 9 * 60;
+  const openMin = parseMinutes(config.shop.openTime) ?? 10 * 60;
   const closeMin = parseMinutes(config.shop.closeTime) ?? 20 * 60;
   const currentMin = hour * 60 + minute;
 
@@ -64,6 +65,7 @@ export function getShopStatus(now = new Date()): ShopStatus {
     hoursLabel: config.shop.hoursText,
     openTime: config.shop.openTime,
     closeTime: config.shop.closeTime,
+    closedDays: config.shop.closedDays,
     istTime,
   };
 }

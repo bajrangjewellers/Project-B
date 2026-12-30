@@ -65,6 +65,7 @@ export interface ShopInfo {
     hoursLabel: string;
     openTime: string;
     closeTime: string;
+    closedDays?: number[];
     istTime: string;
   };
 }

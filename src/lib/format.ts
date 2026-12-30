@@ -68,10 +68,71 @@ export const DEFAULT_SHOP_DETAILS = {
   phone: '+91 97206 20111',
   whatsappNumber: '919720620111',
   hoursText: 'Daily: 10:00 AM – 8:00 PM',
+  openTime: '10:00',
+  closeTime: '20:00',
   mapUrl: 'https://maps.app.goo.gl/b97t55QPfgMKsGjt5',
   lat: 27.727904,
   lng: 77.7369161,
 } as const;
+
+function parseClockMinutes(hhmm: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+  return h * 60 + min;
+}
+
+/**
+ * Computes live IST open/closed status and formatted IST clock time in the browser.
+ * Used on static hosts when /api/shop is unavailable and to keep long-open tabs accurate.
+ */
+export function computeShopStatus(
+  openTime: string = DEFAULT_SHOP_DETAILS.openTime,
+  closeTime: string = DEFAULT_SHOP_DETAILS.closeTime,
+  closedDays: readonly number[] = [],
+  now = new Date(),
+): { isOpen: boolean; istTime: string } {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+
+  const rawHour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
+  const hour = Number.isFinite(rawHour) ? rawHour % 24 : 12;
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+  const weekdayStr = (parts.find((p) => p.type === 'weekday')?.value ?? 'Mon').toLowerCase();
+  const weekdayMap: Record<string, number> = {
+    sun: 0,
+    mon: 1,
+    tue: 2,
+    wed: 3,
+    thu: 4,
+    fri: 5,
+    sat: 6,
+  };
+  const weekday = weekdayMap[weekdayStr] ?? 1;
+
+  const openMin = parseClockMinutes(openTime) ?? 10 * 60;
+  const closeMin = parseClockMinutes(closeTime) ?? 20 * 60;
+  const currentMin = hour * 60 + minute;
+
+  const isClosedDay = closedDays.includes(weekday);
+  const isOpen = !isClosedDay && currentMin >= openMin && currentMin < closeMin;
+
+  const istTime = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(now);
+
+  return { isOpen, istTime };
+}
 
 export function localizeShopValue(
   serverValue: string | undefined,

@@ -10,6 +10,7 @@ import {
   sanitizeSanityImageUrl,
 } from '../server/services/sanity.js';
 import { getShopStatus } from '../server/services/shopStatus.js';
+import { computeShopStatus } from '../src/lib/format.js';
 
 test('ibjaDateToIso rejects impossible calendar dates and accepts valid leap years', () => {
   assert.equal(ibjaDateToIso('32/13/2026'), null);
@@ -62,11 +63,30 @@ test('createRateLimiter preserves active lockouts under saturation and supports 
 test('getShopStatus handles IST midnight cleanly without emitting hour 24', () => {
   // 2026-12-27T18:30:00Z == 2026-12-28 00:00 IST (midnight)
   const midnightIst = new Date('2026-12-27T18:30:00Z');
-  assert.equal(getShopStatus(midnightIst).isOpen, false);
+  const midnightStatus = getShopStatus(midnightIst);
+  assert.equal(midnightStatus.isOpen, false);
+  assert.ok(Array.isArray(midnightStatus.closedDays));
 
   // 2026-12-28T06:30:00Z == 2026-12-28 12:00 IST (open)
   const noonIst = new Date('2026-12-28T06:30:00Z');
   assert.equal(getShopStatus(noonIst).isOpen, true);
+});
+
+test('computeShopStatus matches IST open/close boundaries and closedDays', () => {
+  assert.equal(computeShopStatus('10:00', '20:00', [], new Date('2026-12-30T04:29:00Z')).isOpen, false); // 09:59 IST
+  assert.equal(computeShopStatus('10:00', '20:00', [], new Date('2026-12-30T04:30:00Z')).isOpen, true); // 10:00 IST
+  assert.equal(computeShopStatus('10:00', '20:00', [], new Date('2026-12-30T05:46:00Z')).isOpen, true); // 11:16 IST
+  assert.equal(computeShopStatus('10:00', '20:00', [], new Date('2026-12-30T14:29:00Z')).isOpen, true); // 19:59 IST
+  assert.equal(computeShopStatus('10:00', '20:00', [], new Date('2026-12-30T14:30:00Z')).isOpen, false); // 20:00 IST
+  assert.equal(computeShopStatus('10:00', '20:00', [], new Date('2026-12-29T18:30:00Z')).isOpen, false); // 00:00 IST
+
+  // 2026-12-27T06:30:00Z == Sunday 12:00 IST
+  assert.equal(computeShopStatus('10:00', '20:00', [0], new Date('2026-12-27T06:30:00Z')).isOpen, false);
+  assert.equal(computeShopStatus('10:00', '20:00', [], new Date('2026-12-27T06:30:00Z')).isOpen, true);
+
+  // Verify formatted clock string is non-empty and matches 11:16
+  const ist1116 = computeShopStatus('10:00', '20:00', [], new Date('2026-12-30T05:46:00Z'));
+  assert.match(ist1116.istTime, /11:16/i);
 });
 
 test('buildSanityQueryUrl enforces strict SSRF-safe project/dataset/version validation', () => {
