@@ -31,9 +31,10 @@ import type { RatesSnapshot, ShopInfo } from '../types';
 interface ContactPageProps {
   shop: ShopInfo | null;
   rates: RatesSnapshot | null;
+  embedded?: boolean;
 }
 
-export function ContactPage({ shop, rates }: ContactPageProps) {
+export function ContactPage({ shop, rates, embedded = false }: ContactPageProps) {
   const { lang, t } = useLanguage();
   const [name, setName] = useState('');
   const [topicIndex, setTopicIndex] = useState<number | null>(null);
@@ -148,9 +149,16 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
 
   return (
     <>
-      <PageMeta title={t.contact.pageTitle} description={t.contact.metaDesc} />
+      {!embedded && <PageMeta title={t.contact.pageTitle} description={t.contact.metaDesc} />}
 
-      <div className="relative overflow-hidden">
+      <div
+        id={embedded ? 'contact' : undefined}
+        className={
+          embedded
+            ? 'relative scroll-mt-32 lg:scroll-mt-36 overflow-hidden border-t border-[#D6B876]/14'
+            : 'relative overflow-hidden'
+        }
+      >
         {/* Subtle atmospheric emerald-meets-gold radial glow behind top status banner */}
         <div
           aria-hidden="true"
@@ -229,11 +237,19 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
             <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-[#DFC17F]">
               {t.contact.eyebrow}
             </p>
-            <h1 className="font-display mt-4 text-[clamp(2.8rem,6.8vw,5.1rem)] font-normal leading-[1.03] tracking-[-0.015em] text-[#F4E9E3]">
-              <span>{t.contact.heroLine1}</span>
-              <br />
-              <em className="italic font-normal text-[#DFC17F]">{t.contact.heroLine2}</em>
-            </h1>
+            {embedded ? (
+              <h2 className="font-display mt-4 text-[clamp(2.5rem,6vw,4.5rem)] font-normal leading-[1.03] tracking-[-0.015em] text-[#F4E9E3]">
+                <span>{t.contact.heroLine1}</span>
+                <br />
+                <em className="italic font-normal text-[#DFC17F]">{t.contact.heroLine2}</em>
+              </h2>
+            ) : (
+              <h1 className="font-display mt-4 text-[clamp(2.8rem,6.8vw,5.1rem)] font-normal leading-[1.03] tracking-[-0.015em] text-[#F4E9E3]">
+                <span>{t.contact.heroLine1}</span>
+                <br />
+                <em className="italic font-normal text-[#DFC17F]">{t.contact.heroLine2}</em>
+              </h1>
+            )}
             <p className="mx-auto mt-5 max-w-xl text-sm font-light leading-relaxed text-[#E3D3CB]/82 sm:text-[15.5px]">
               {t.contact.subtitle}
             </p>
@@ -340,12 +356,29 @@ export function ContactPage({ shop, rates }: ContactPageProps) {
                 </p>
               </div>
               <div className="mt-6 flex items-center justify-between pt-4 border-t border-[#D6B876]/14">
-                <Link
-                  to="/calculator"
-                  className="text-xs font-semibold text-[#DFC17F] hover:text-[#F0DCAC]"
-                >
-                  {t.nav.calculator} →
-                </Link>
+                {embedded ? (
+                  <a
+                    href="#calculator"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                      document.getElementById('calculator')?.scrollIntoView({
+                        behavior: reduced ? 'auto' : 'smooth',
+                        block: 'start',
+                      });
+                    }}
+                    className="text-xs font-semibold text-[#DFC17F] hover:text-[#F0DCAC]"
+                  >
+                    {t.nav.calculator} ↑
+                  </a>
+                ) : (
+                  <Link
+                    to="/calculator"
+                    className="text-xs font-semibold text-[#DFC17F] hover:text-[#F0DCAC]"
+                  >
+                    {t.nav.calculator} →
+                  </Link>
+                )}
                 <Check className="h-4 w-4 text-[#DFC17F]" />
               </div>
             </GlassCard>

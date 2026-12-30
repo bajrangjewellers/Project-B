@@ -59,7 +59,15 @@ function AnimatedRoutes({
         <Routes location={location}>
           <Route
             path="/"
-            element={<HomePage products={products} rates={rates} shop={shop} />}
+            element={
+              <HomePage
+                products={products}
+                rates={rates}
+                ratesLoading={ratesLoading}
+                shop={shop}
+                onRefreshRates={onRefreshRates}
+              />
+            }
           />
           <Route path="/index.html" element={<Navigate to="/" replace />} />
           <Route path="/about" element={<Navigate to="/#our-showroom" replace />} />

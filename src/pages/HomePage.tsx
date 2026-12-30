@@ -6,6 +6,8 @@ import { PageMeta } from '../components/PageMeta';
 import { ProductCard } from '../components/ProductCard';
 import { QuickViewModal } from '../components/QuickViewModal';
 import { Reveal } from '../components/Reveal';
+import { CalculatorPage } from './CalculatorPage';
+import { ContactPage } from './ContactPage';
 import { DEFAULT_SHOP_DETAILS, formatINR } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { ProductItem, RatesSnapshot, ShopInfo } from '../types';
@@ -13,10 +15,12 @@ import type { ProductItem, RatesSnapshot, ShopInfo } from '../types';
 interface HomePageProps {
   products: ProductItem[];
   rates: RatesSnapshot | null;
+  ratesLoading: boolean;
   shop: ShopInfo | null;
+  onRefreshRates: () => Promise<RatesSnapshot | null>;
 }
 
-export function HomePage({ products, rates, shop }: HomePageProps) {
+export function HomePage({ products, rates, ratesLoading, shop, onRefreshRates }: HomePageProps) {
   const { t } = useLanguage();
   const [selected, setSelected] = useState<ProductItem | null>(null);
 
@@ -87,12 +91,20 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
               <span>{t.home.ctaExplore}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-            <Link
-              to="/calculator"
+            <a
+              href="#calculator"
+              onClick={(e) => {
+                e.preventDefault();
+                const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                document.getElementById('calculator')?.scrollIntoView({
+                  behavior: reduced ? 'auto' : 'smooth',
+                  block: 'start',
+                });
+              }}
               className="inline-flex items-center justify-center rounded-full border border-[#EAD9D0]/26 bg-[#1C0808]/45 px-6 py-2.5 text-xs font-medium uppercase tracking-[0.16em] text-[#EAD9D0]/92 backdrop-blur-sm transition hover:border-[#DFC17F]/65 hover:text-[#DFC17F] sm:text-[12px]"
             >
               <span>{t.home.ctaCalculate}</span>
-            </Link>
+            </a>
           </div>
         </div>
       </section>
@@ -281,8 +293,20 @@ export function HomePage({ products, rates, shop }: HomePageProps) {
         </Reveal>
       </section>
 
+      {/* 4. Calculator — immediately after About for seamless mobile scrolling */}
+      <CalculatorPage
+        rates={rates}
+        ratesLoading={ratesLoading}
+        shop={shop}
+        onRefreshRates={onRefreshRates}
+        embedded
+      />
+
+      {/* 5. Contact — immediately after Calculator for seamless mobile scrolling */}
+      <ContactPage shop={shop} rates={rates} embedded />
+
       {/* Store promises */}
-      <section className="mx-auto max-w-[1240px] px-4 pt-16 sm:px-6 sm:pt-20 lg:px-8">
+      <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-6 sm:pt-16 lg:px-8 border-t border-[#D6B876]/14">
         <Reveal>
           <p className="text-center text-[10px] font-medium uppercase tracking-[0.3em] text-[#DFC17F]">
             {t.home.promisesEyebrow}

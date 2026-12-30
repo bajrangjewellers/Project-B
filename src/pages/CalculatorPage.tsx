@@ -14,6 +14,7 @@ interface CalculatorPageProps {
   ratesLoading?: boolean;
   shop: ShopInfo | null;
   onRefreshRates: () => Promise<RatesSnapshot | null>;
+  embedded?: boolean;
 }
 
 const CARATS: { key: CaratKey; code: string }[] = [
@@ -40,6 +41,7 @@ export function CalculatorPage({
   ratesLoading = false,
   shop,
   onRefreshRates,
+  embedded = false,
 }: CalculatorPageProps) {
   const { lang, t } = useLanguage();
   const [metal, setMetal] = useState<MetalKey>('gold');
@@ -238,16 +240,32 @@ export function CalculatorPage({
 
   return (
     <>
-      <PageMeta title={t.calculator.pageTitle} description={t.calculator.metaDesc} />
+      {!embedded && <PageMeta title={t.calculator.pageTitle} description={t.calculator.metaDesc} />}
 
-      <section className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
+      <div
+        id={embedded ? 'calculator' : undefined}
+        className={embedded ? 'scroll-mt-32 lg:scroll-mt-36 border-t border-[#D6B876]/14' : undefined}
+      >
+        <section
+          className={
+            embedded
+              ? 'mx-auto max-w-2xl px-4 pt-16 pb-14 sm:px-6 sm:pt-20 sm:pb-16'
+              : 'mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12'
+          }
+        >
         <div className="text-center">
           <p className="text-[10px] font-medium uppercase tracking-[0.32em] text-[#DFC17F]">
             {t.calculator.eyebrow}
           </p>
-          <h1 className="font-display mt-3 text-3xl font-normal text-[#F4E9E3] sm:text-5xl leading-[1.08]">
-            {t.calculator.heading}
-          </h1>
+          {embedded ? (
+            <h2 className="font-display mt-3 text-3xl font-normal text-[#F4E9E3] sm:text-5xl leading-[1.08]">
+              {t.calculator.heading}
+            </h2>
+          ) : (
+            <h1 className="font-display mt-3 text-3xl font-normal text-[#F4E9E3] sm:text-5xl leading-[1.08]">
+              {t.calculator.heading}
+            </h1>
+          )}
           <p className="mx-auto mt-2.5 max-w-lg text-xs font-light text-[#CBB6AB] sm:text-sm">
             {t.calculator.subtitle}
           </p>
@@ -528,11 +546,6 @@ export function CalculatorPage({
                   <p className="mx-auto mt-2.5 max-w-sm text-xs leading-relaxed text-[#CBB6AB]">
                     {resultDisclaimer}
                   </p>
-                  {result.source === 'LIVE_SPOT' && !result.isOld && (
-                    <p className="mt-1.5 text-[10px] text-emerald-200/80">
-                      {t.calculator.liveAlert}
-                    </p>
-                  )}
                   {result.isOld && (
                     <p className="mt-1.5 text-[10px] text-amber-200">
                       {t.calculator.oldAlert}
@@ -576,7 +589,8 @@ export function CalculatorPage({
             </div>
           </Reveal>
         )}
-      </section>
+        </section>
+      </div>
     </>
   );
 }
