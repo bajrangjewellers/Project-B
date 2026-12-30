@@ -8,8 +8,6 @@ import { LocalBusinessSchema } from './components/LocalBusinessSchema';
 import { WhatsAppIcon } from './components/WhatsAppIcon';
 import { HomePage } from './pages/HomePage';
 import { CollectionPage } from './pages/CollectionPage';
-import { CalculatorPage } from './pages/CalculatorPage';
-import { ContactPage } from './pages/ContactPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { api } from './lib/api';
@@ -75,18 +73,8 @@ function AnimatedRoutes({
             path="/collection"
             element={<CollectionPage products={products} shop={shop} />}
           />
-          <Route
-            path="/calculator"
-            element={
-              <CalculatorPage
-                rates={rates}
-                ratesLoading={ratesLoading}
-                shop={shop}
-                onRefreshRates={onRefreshRates}
-              />
-            }
-          />
-          <Route path="/contact" element={<ContactPage shop={shop} rates={rates} />} />
+          <Route path="/calculator" element={<Navigate to="/#calculator" replace />} />
+          <Route path="/contact" element={<Navigate to="/#contact" replace />} />
           <Route path="/privacy" element={<PrivacyPage shop={shop} />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

@@ -577,18 +577,6 @@ export function CalculatorPage({
         </GlassCard>
         </Reveal>
 
-        {/* Compact Live Reference Summary */}
-        {rates && rates.source !== 'UNAVAILABLE' && (
-          <Reveal delay={0.08}>
-            <div className="mt-5 text-center text-[11px] text-[#CBB6AB]/75 font-numeric">
-              <span className="text-[#DFC17F]/80">{t.calculator.rateRefLabel}:</span>{' '}
-              24K {formatINR(rates.gold24kPerGram)} · 22K {formatINR(rates.gold22kPerGram)} · 20K{' '}
-              {formatINR(rates.gold20kPerGram)} · 18K {formatINR(rates.gold18kPerGram)} ·{' '}
-              {t.rates.labelSilver} {formatINR(rates.silverPerGram, 2)}
-              {t.rates.perGram}
-            </div>
-          </Reveal>
-        )}
         </section>
       </div>
     </>

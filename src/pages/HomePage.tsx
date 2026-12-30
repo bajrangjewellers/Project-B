@@ -8,7 +8,7 @@ import { QuickViewModal } from '../components/QuickViewModal';
 import { Reveal } from '../components/Reveal';
 import { CalculatorPage } from './CalculatorPage';
 import { ContactPage } from './ContactPage';
-import { DEFAULT_SHOP_DETAILS, formatINR } from '../lib/format';
+import { DEFAULT_SHOP_DETAILS } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
 import type { ProductItem, RatesSnapshot, ShopInfo } from '../types';
 
@@ -26,16 +26,6 @@ export function HomePage({ products, rates, ratesLoading, shop, onRefreshRates }
 
   const whatsappNumber = shop?.whatsappNumber ?? DEFAULT_SHOP_DETAILS.whatsappNumber;
   const carouselProducts = products.slice(0, 6);
-
-  const sourceTag = !rates
-    ? ''
-    : rates.source === 'LIVE_SPOT'
-      ? t.rates.sourceLive
-      : rates.source === 'IBJA'
-        ? t.rates.sourceIbja
-        : rates.source === 'MANUAL'
-          ? t.rates.sourceManual
-          : t.rates.sourceUnavailable;
 
   return (
     <>
@@ -269,26 +259,6 @@ export function HomePage({ products, rates, ratesLoading, shop, onRefreshRates }
                 </dd>
               </div>
             </dl>
-
-            {rates && (
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[#D6B876]/18 pt-4 text-[11px] text-[#CBB6AB] font-numeric">
-                <span className="whitespace-nowrap">
-                  22K <strong className="text-[#EAD9D0]">{formatINR(rates.gold22kPerGram)}</strong>
-                  {t.rates.perGram}
-                </span>
-                <span className="whitespace-nowrap">
-                  20K <strong className="text-[#EAD9D0]">{formatINR(rates.gold20kPerGram)}</strong>
-                  {t.rates.perGram}
-                </span>
-                <span className="whitespace-nowrap">
-                  18K <strong className="text-[#EAD9D0]">{formatINR(rates.gold18kPerGram)}</strong>
-                  {t.rates.perGram}
-                </span>
-                <span className="shrink-0 rounded-full border border-[#DFC17F]/35 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#DFC17F]">
-                  {sourceTag}
-                </span>
-              </div>
-            )}
           </GlassCard>
         </Reveal>
       </section>
@@ -303,7 +273,7 @@ export function HomePage({ products, rates, ratesLoading, shop, onRefreshRates }
       />
 
       {/* 5. Contact — immediately after Calculator for seamless mobile scrolling */}
-      <ContactPage shop={shop} rates={rates} embedded />
+      <ContactPage shop={shop} embedded />
 
       {/* Store promises */}
       <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-6 sm:pt-16 lg:px-8 border-t border-[#D6B876]/14">

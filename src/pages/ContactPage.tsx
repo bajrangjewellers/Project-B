@@ -22,19 +22,17 @@ import {
   cleanPhoneDigits,
   computeShopStatus,
   DEFAULT_SHOP_DETAILS,
-  formatINR,
   localizeShopValue,
 } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
-import type { RatesSnapshot, ShopInfo } from '../types';
+import type { ShopInfo } from '../types';
 
 interface ContactPageProps {
   shop: ShopInfo | null;
-  rates: RatesSnapshot | null;
   embedded?: boolean;
 }
 
-export function ContactPage({ shop, rates, embedded = false }: ContactPageProps) {
+export function ContactPage({ shop, embedded = false }: ContactPageProps) {
   const { lang, t } = useLanguage();
   const [name, setName] = useState('');
   const [topicIndex, setTopicIndex] = useState<number | null>(null);
@@ -221,15 +219,6 @@ export function ContactPage({ shop, rates, embedded = false }: ContactPageProps)
                 {isOpen ? t.contact.liveBadge : t.contact.closedBadge}
               </span>
             </a>
-
-            {rates && (
-              <p className="mt-3 text-center text-xs text-[#CBB6AB]/80 font-numeric">
-                24K {formatINR(rates.gold24kPerGram)} · 22K {formatINR(rates.gold22kPerGram)} · 20K{' '}
-                {formatINR(rates.gold20kPerGram)} · {t.rates.labelSilver}{' '}
-                {formatINR(rates.silverPerGram, 2)}
-                {t.rates.perGram}
-              </p>
-            )}
           </div>
 
           {/* 2. Centered Editorial Contact Hero */}

@@ -20,7 +20,7 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
 
   useEffect(() => {
     setMenuOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.hash]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -31,22 +31,26 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
   }, []);
 
   const isAboutActive = location.pathname === '/' && location.hash === '#our-showroom';
-  const isHomeActive = location.pathname === '/' && !isAboutActive;
+  const isCalculatorActive = location.pathname === '/' && location.hash === '#calculator';
+  const isContactActive = location.pathname === '/' && location.hash === '#contact';
+  const isHomeActive =
+    location.pathname === '/' && !isAboutActive && !isCalculatorActive && !isContactActive;
 
   const links = [
     { key: 'home', to: '/', label: t.nav.home, end: true, activeOverride: isHomeActive },
     { key: 'collection', to: '/collection', label: t.nav.collection },
     { key: 'about', to: '/#our-showroom', label: t.nav.about, activeOverride: isAboutActive },
-    { key: 'calculator', to: '/calculator', label: t.nav.calculator },
-    { key: 'contact', to: '/contact', label: t.nav.contact },
+    { key: 'calculator', to: '/#calculator', label: t.nav.calculator, activeOverride: isCalculatorActive },
+    { key: 'contact', to: '/#contact', label: t.nav.contact, activeOverride: isContactActive },
   ];
 
   const handleLinkClick = (to: string) => {
     setMenuOpen(false);
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const behavior: ScrollBehavior = reduced ? 'auto' : 'smooth';
-    if (to === '/#our-showroom' && location.pathname === '/') {
-      document.getElementById('our-showroom')?.scrollIntoView({ behavior, block: 'start' });
+    if (to.startsWith('/#') && location.pathname === '/') {
+      const targetId = to.slice(2);
+      document.getElementById(targetId)?.scrollIntoView({ behavior, block: 'start' });
     } else if (to === '/' && location.pathname === '/') {
       window.scrollTo({ top: 0, behavior });
     }
