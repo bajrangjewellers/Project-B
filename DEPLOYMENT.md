@@ -52,21 +52,20 @@ This outputs:
 
 ## Step 4: Set Up Sanity CMS (Collection Only)
 
-The jewellery catalog on `/collection` and the featured strip on `/` are powered by **Sanity CMS**. Follow [sanity/README.md](./sanity/README.md) to:
+The jewellery catalog on `/collection` and the featured strip on `/` are powered by **Sanity CMS**. Follow [sanity/README.md](./sanity/README.md) and the standalone Studio repo `https://github.com/kaushik-shivam17/studio-collection`:
 
-1. Create a Sanity project at [sanity.io](https://www.sanity.io/) (`production` dataset).
-2. Run Sanity Studio using `sanity/sanity.config.ts` and `sanity/schemaTypes/product.ts`.
-3. Add your real counter inventory (`Jewellery Piece` documents with photos).
-4. Copy your `Project ID` into `SANITY_PROJECT_ID` in Step 5 below.
+1. Clone and run `studio-collection` on your computer (`npx sanity login`, `npm run schemas:deploy`, optional `npx sanity documents create seed.json`, `npm run deploy`).
+2. Add your real counter inventory (`Jewellery Piece` documents with photos) in Studio and publish them.
+3. Only **after** publishing items in Studio, add `SANITY_PROJECT_ID=t9i5t02s` in Step 5 below.
 
-*(If `SANITY_PROJECT_ID` is left blank or Sanity is unreachable, `/api/products` falls back cleanly to the static catalog in `server/data/catalog.ts`.)*
+*(Leave `SANITY_PROJECT_ID` blank until your Sanity dataset has published pieces — while blank or unreachable, `/api/products` serves the built-in static catalog in `server/data/catalog.ts`.)*
 
 ---
 
 ## Step 5: Deploy as One Hostinger Node.js Web App
 
 1. In **Hostinger hPanel**, go to **Websites** → **Add Website** (or open your Node.js app section) and select **Node.js Web App**.
-2. Choose **Import from GitHub**, connect your GitHub account, and select `bajrang-jewellers` (`main` branch).
+2. Choose **Import from GitHub**, connect your GitHub account, and select `kaushik-shivam17/Project-B` (`main` branch).
 3. Configure the build & runtime settings:
    - **Node.js version:** `22` (or `24`)
    - **Framework preset:** Other / Express
@@ -109,19 +108,19 @@ The jewellery catalog on `/collection` and the featured strip on `/` are powered
    | `IBJA_ENV` | `production` (or `uat` for testing — UAT returns rates from 4 days prior) |
    | `ENABLE_LIVE_SPOT_FALLBACK` | `true` (set `false` to disable automatic public internet spot fallback) |
    | `SPOT_IMPORT_DUTY_FACTOR` | `1.15` (adjusts global spot for India's 15% customs duty; set `1.0` for global spot) |
+   | `SPOT_CACHE_MINUTES` | `1` (spot refresh interval in minutes; raise e.g. to `5` or `10` if an upstream API hits rate limits) |
    | `CRON_SECRET` | Random 24+ char string (run `openssl rand -hex 24` once) |
 
 5. Click **Deploy**. Hostinger installs packages, builds both React (`dist/`) and Express (`dist-server/`), and launches the single Node.js server.
-6. Test refreshing `/collection`, `/calculator`, `/contact`, and `/privacy` — Express serves `index.html` cleanly so none of them return a 404.
+6. Test refreshing `/collection`, `/calculator`, `/contact`, and `/privacy` — Express serves `index.html` cleanly so none of them return a 404 (`/about`, `/calculator`, and `/contact` redirect smoothly to `/#our-showroom`, `/#calculator`, and `/#contact`).
 
 ---
 
 ## Live Rate Sources & Calculator Behavior
 
-- **Real-time spot fallback** uses documented public JSON APIs (`api.gold-api.com/price/XAU/INR` & `/XAG/INR`, falling back to `api.gold-api.com` USD spot + `api.frankfurter.dev` USD/INR FX) multiplied by `SPOT_IMPORT_DUTY_FACTOR` (default `1.15` for India's 15% statutory customs duty). Google does not publish a public bullion rate API and is never scraped.
+- **Real-time spot fallback** uses documented public JSON APIs (`api.gold-api.com/price/XAU/INR` & `/XAG/INR`, falling back to `api.gold-api.com` USD spot + `api.frankfurter.dev` USD/INR FX) multiplied by `SPOT_IMPORT_DUTY_FACTOR` (default `1.15` for India's 15% statutory customs duty).
 - **No fake sample rates:** when upstream feeds cannot be reached and no saved MySQL rate exists, `/api/rates` returns `source: "UNAVAILABLE"` and the UI directs visitors to WhatsApp.
-- **Gold calculator (`24K`, `22K`, `20K`, `18K`):** computes `Math.round(grams × ratePerGram × 1.10 × 1.03)` server-side (includes making charges & GST; no breakup exposed).
-- **Silver calculator (`999`):** computes `Math.round(grams × silverPerGram)` server-side (pure metal value only; excludes making charges & GST).
+- **Gold calculator UI (`24K`, `22K`, `20K`, `18K`):** computes `Math.round(grams × ratePerGram × 1.10 × 1.03)` server-side on Node.js (includes making charges & GST; no breakup exposed). The backend API also retains pure `silver` support for compatibility.
 
 ---
 

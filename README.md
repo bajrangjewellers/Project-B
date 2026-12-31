@@ -7,20 +7,19 @@ Full-stack web application for Bajrang Jewellers featuring a bilingual (English 
 - **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4, React Router v7, Motion
 - **Backend:** Express on Node.js 22/24 (serves `/api/*` and the built `dist/` SPA)
 - **Database:** MySQL (`mysql2`) for bullion rate history, fetch logs, optional read-only `rate_settings`, and contact enquiries (with in-memory fallback for local preview)
-- **Collection CMS:** Sanity CMS (read-only GROQ HTTP API in `server/services/sanity.ts`, minimal Studio starter in `sanity/`)
+- **Collection CMS:** Sanity CMS (read-only GROQ HTTP API in `server/services/sanity.ts`; standalone Studio in separate repo `kaushik-shivam17/studio-collection`)
 
 ## Pages
 
-- `/` — Editorial hero, featured collection strip, categories, atelier details, and showroom map link
+- `/` — Scrollable storefront: Hero, Collection strip, Categories, Our Showroom (`/#our-showroom`), Gold Calculator (`/#calculator`), Contact (`/#contact`), store promises, and map
 - `/collection` — Category filters (`All`, `Rings`, `Necklaces`, `Earrings`, `Bangles`), quick view, and WhatsApp enquiry links (loaded from Sanity CMS with static catalog fallback)
-- `/calculator` — Server-side estimator for **Gold** (`24K`, `22K`, `20K`, `18K`; rounded `grams × rate × 1.10 × 1.03` including making charges & GST, no breakup exposed) and **Silver** (`999`; pure metal value `grams × rate`, excluding making charges & GST)
-- `/contact` — Live open/closed shop status, quick replies, WhatsApp message preview, and enquiry form
+- `/about`, `/calculator`, `/contact` — Redirect smoothly to `/#our-showroom`, `/#calculator`, and `/#contact` so visitors can scroll across all sections
 - `/privacy` — Privacy policy covering enquiry data, local storage, and external services
 
 ## Live Bullion Rates
 
 - **IBJA API (when `IBJA_API_KEY` is configured):** fetched via scheduled cron (`npm run cron:rates` or `POST /api/cron/refresh-rates`).
-- **Live Spot Fallback (when `IBJA_API_KEY` is unset):** fetches real-time INR quotes from documented public JSON endpoints (`api.gold-api.com/price/XAU/INR` & `/XAG/INR`, falling back to `api.gold-api.com` USD + `api.frankfurter.dev` USD/INR) adjusted by `SPOT_IMPORT_DUTY_FACTOR` (default `1.15` for India's 15% customs duty). Google has no public bullion rate API and is never scraped.
+- **Live Spot Fallback (when `IBJA_API_KEY` is unset):** fetches real-time INR quotes every minute (`SPOT_CACHE_MINUTES=1`) from documented public JSON endpoints (`api.gold-api.com/price/XAU/INR` & `/XAG/INR`, falling back to `api.gold-api.com` USD + `api.frankfurter.dev` USD/INR) adjusted by `SPOT_IMPORT_DUTY_FACTOR` (default `1.15` for India's 15% customs duty).
 - **No fake rates:** if no live or saved rate is reachable, `/api/rates` returns `source: "UNAVAILABLE"` with `null` prices instead of hardcoded sample numbers.
 
 ## Local Development
@@ -46,11 +45,11 @@ npm start
 database/schema.sql   MySQL schema (rates, read-only rate_settings, logs, enquiries)
 public/brand/         Logo, favicon, and touch icon assets
 public/images/        Product and showroom photography
-sanity/               Minimal Sanity Studio starter for Collection products only
+sanity/               Connection notes pointing to standalone studio-collection repo
 scripts/              Logo background-removal utility (Python + Pillow)
 server/               Express API, MySQL layer, Sanity client, IBJA & spot rate services
 src/                  React app, pages, components, and EN/HI translations
-tests/                Unit tests for gold/silver calculator, Sanity validation, and rate helpers
+tests/                Unit tests for calculator, Sanity validation, shop status, and rate helpers
 ```
 
 ## Deployment
