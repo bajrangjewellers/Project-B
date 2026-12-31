@@ -7,7 +7,7 @@ import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { api } from '../lib/api';
 import { buildWhatsAppUrl, DEFAULT_SHOP_DETAILS, formatINR, formatUpdatedTime } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
-import type { CalculateResponse, CaratKey, MetalKey, RatesSnapshot, ShopInfo } from '../types';
+import type { CalculateResponse, CaratKey, RatesSnapshot, ShopInfo } from '../types';
 
 interface CalculatorPageProps {
   rates: RatesSnapshot | null;
@@ -25,11 +25,10 @@ const CARATS: { key: CaratKey; code: string }[] = [
 ];
 
 const MAX_GOLD_GRAMS = 10_000;
-const MAX_SILVER_GRAMS = 50_000;
+const STATIC_ESTIMATE_MULTIPLIER = 1.133;
 
-function getActiveRate(rates: RatesSnapshot | null, metal: MetalKey, carat: CaratKey): number | null {
+function getGoldRate(rates: RatesSnapshot | null, carat: CaratKey): number | null {
   if (!rates) return null;
-  if (metal === 'silver') return rates.silverPerGram;
   if (carat === '24K') return rates.gold24kPerGram;
   if (carat === '22K') return rates.gold22kPerGram;
   if (carat === '20K') return rates.gold20kPerGram;
@@ -44,7 +43,6 @@ export function CalculatorPage({
   embedded = false,
 }: CalculatorPageProps) {
   const { lang, t } = useLanguage();
-  const [metal, setMetal] = useState<MetalKey>('gold');
   const [carat, setCarat] = useState<CaratKey>('22K');
   const [grams, setGrams] = useState<string>('10');
   const [calculating, setCalculating] = useState(false);
@@ -56,7 +54,7 @@ export function CalculatorPage({
   const immediateNextRef = useRef(true);
 
   const whatsappNumber = shop?.whatsappNumber ?? DEFAULT_SHOP_DETAILS.whatsappNumber;
-  const activeRate = getActiveRate(rates, metal, carat);
+  const activeRate = getGoldRate(rates, carat);
   const isRateUnavailable =
     !ratesLoading &&
     (!rates ||
@@ -84,25 +82,22 @@ export function CalculatorPage({
         : 'border-[#DFC17F]/45 bg-[#DFC17F]/14 text-[#E5CD96]';
 
   const validateClient = useCallback(
-    (raw: string, selectedMetal: MetalKey): string | null => {
+    (raw: string): string | null => {
       const trimmed = raw.trim();
       if (!trimmed) return t.calculator.errEmpty;
       if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return t.calculator.errNumber;
       const n = Number(trimmed);
       if (!Number.isFinite(n) || n <= 0) return t.calculator.errRange;
-      const max = selectedMetal === 'silver' ? MAX_SILVER_GRAMS : MAX_GOLD_GRAMS;
-      if (n > max) {
-        return selectedMetal === 'silver' ? t.calculator.errMaxSilver : t.calculator.errMaxGold;
-      }
+      if (n > MAX_GOLD_GRAMS) return t.calculator.errMaxGold;
       return null;
     },
-    [t.calculator.errEmpty, t.calculator.errNumber, t.calculator.errRange, t.calculator.errMaxGold, t.calculator.errMaxSilver],
+    [t.calculator.errEmpty, t.calculator.errNumber, t.calculator.errRange, t.calculator.errMaxGold],
   );
 
   const runCalculation = useCallback(
-    async (selectedMetal: MetalKey, selectedCarat: CaratKey, rawGrams: string) => {
+    async (selectedCarat: CaratKey, rawGrams: string) => {
       const trimmed = rawGrams.trim();
-      const validationMsg = validateClient(trimmed, selectedMetal);
+      const validationMsg = validateClient(trimmed);
       if (validationMsg) {
         requestIdRef.current += 1;
         setCalculating(false);
@@ -115,29 +110,63 @@ export function CalculatorPage({
       setError(null);
       setCalculating(true);
       try {
-        const response = await api.calculateMetal(
-          selectedMetal,
-          selectedMetal === 'silver' ? '999' : selectedCarat,
-          trimmed,
-        );
+        const response = await api.calculateMetal('gold', selectedCarat, trimmed);
         if (reqId !== requestIdRef.current) return;
         setResult(response);
       } catch (err) {
         if (reqId !== requestIdRef.current) return;
-        const localized = (err as { localizedMessage?: { en: string; hi: string } })
-          .localizedMessage;
+        const apiErr = err as Error & {
+          localizedMessage?: { en: string; hi: string };
+          status?: number;
+        };
+        // Respect real backend validation / rate-limit errors strictly.
+        if (apiErr.status === 400 || apiErr.status === 429) {
+          setResult(null);
+          setError(apiErr.localizedMessage ? apiErr.localizedMessage[lang] : t.calculator.errNetwork);
+          return;
+        }
+        // Static-host fallback: compute from the live rate snapshot only when /api/calculate is absent.
+        const fallbackRate = getGoldRate(rates, selectedCarat);
+        const parsedGrams = Number(trimmed);
+        if (
+          rates &&
+          rates.source !== 'UNAVAILABLE' &&
+          !rates.isOverDayOldOnTradingDay &&
+          fallbackRate !== null &&
+          Number.isFinite(fallbackRate) &&
+          fallbackRate > 0 &&
+          Number.isFinite(parsedGrams) &&
+          parsedGrams > 0
+        ) {
+          setResult({
+            unavailable: false,
+            metal: 'gold',
+            carat: selectedCarat,
+            grams: parsedGrams,
+            ratePerGram: fallbackRate,
+            estimatedValue: Math.round(parsedGrams * fallbackRate * STATIC_ESTIMATE_MULTIPLIER),
+            includesMakingAndGst: true,
+            isOld: rates.isOld,
+            source: rates.source,
+            rateDate: rates.rateDate,
+            lastUpdated: rates.lastUpdated,
+            marketUpdatedAt: rates.marketUpdatedAt ?? null,
+          });
+          setError(null);
+          return;
+        }
         setResult(null);
-        setError(localized ? localized[lang] : t.calculator.errNetwork);
+        setError(apiErr.localizedMessage ? apiErr.localizedMessage[lang] : t.calculator.errNetwork);
       } finally {
         if (reqId === requestIdRef.current) {
           setCalculating(false);
         }
       }
     },
-    [lang, t.calculator.errNetwork, validateClient],
+    [lang, rates, t.calculator.errNetwork, validateClient],
   );
 
-  // Auto-calculate whenever metal, purity, weight, or live rates snapshot changes.
+  // Auto-calculate whenever purity, weight, or live rates snapshot changes.
   useEffect(() => {
     if (ratesLoading) return undefined;
     if (isRateUnavailable) {
@@ -147,7 +176,7 @@ export function CalculatorPage({
       return undefined;
     }
 
-    const validationMsg = validateClient(grams, metal);
+    const validationMsg = validateClient(grams);
     if (validationMsg) {
       requestIdRef.current += 1;
       setCalculating(false);
@@ -157,16 +186,15 @@ export function CalculatorPage({
     }
 
     setError(null);
-    const delay = immediateNextRef.current ? 0 : 300;
+    const delay = immediateNextRef.current ? 0 : 250;
     immediateNextRef.current = false;
 
     const timer = window.setTimeout(() => {
-      void runCalculation(metal, carat, grams);
+      void runCalculation(carat, grams);
     }, delay);
 
     return () => window.clearTimeout(timer);
   }, [
-    metal,
     carat,
     grams,
     ratesLoading,
@@ -181,7 +209,7 @@ export function CalculatorPage({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (isRateUnavailable || ratesLoading) return;
-    void runCalculation(metal, carat, grams);
+    void runCalculation(carat, grams);
   };
 
   const handleRefresh = async () => {
@@ -193,13 +221,6 @@ export function CalculatorPage({
     } finally {
       setRefreshing(false);
     }
-  };
-
-  const handleMetalChange = (next: MetalKey) => {
-    if (next === metal) return;
-    immediateNextRef.current = true;
-    setMetal(next);
-    setError(null);
   };
 
   const handleCaratChange = (next: CaratKey) => {
@@ -216,7 +237,7 @@ export function CalculatorPage({
 
   const appliedRate =
     result && !result.unavailable && typeof result.ratePerGram === 'number'
-      ? formatINR(result.ratePerGram, result.metal === 'silver' ? 2 : 0)
+      ? formatINR(result.ratePerGram, 0)
       : '';
 
   const appliedSourceLabel = !result
@@ -229,13 +250,8 @@ export function CalculatorPage({
           ? t.rates.sourceManual
           : t.rates.sourceUnavailable;
 
-  const isSilverResult = result?.metal === 'silver';
-  const resultLabel = isSilverResult
-    ? t.calculator.estimatedSilverLabel
-    : t.calculator.estimatedGoldLabel;
-  const resultDisclaimer = isSilverResult
-    ? t.calculator.silverDisclaimer
-    : t.calculator.disclaimer;
+  const resultLabel = t.calculator.estimatedGoldLabel;
+  const resultDisclaimer = t.calculator.disclaimer;
   const resultTime = result?.marketUpdatedAt ?? result?.lastUpdated ?? rates?.marketUpdatedAt ?? rates?.lastUpdated ?? null;
 
   return (
@@ -318,45 +334,6 @@ export function CalculatorPage({
             </button>
           </div>
 
-          {/* Segmented Gold / Silver toggle */}
-          <div className="mb-6">
-            <span id="metal-toggle-label" className="sr-only">
-              {t.calculator.metalLabel}
-            </span>
-            <div
-              role="group"
-              aria-labelledby="metal-toggle-label"
-              className="metal-switch mx-auto max-w-xs"
-            >
-              <span
-                aria-hidden="true"
-                className={`metal-switch-thumb ${metal === 'silver' ? 'translate-x-full' : 'translate-x-0'}`}
-              />
-              <button
-                id="metal-gold-btn"
-                type="button"
-                aria-pressed={metal === 'gold'}
-                onClick={() => handleMetalChange('gold')}
-                className={`metal-switch-btn ${
-                  metal === 'gold' ? 'text-[#1C0808]' : 'text-[#EAD9D0]/80 hover:text-[#DFC17F]'
-                }`}
-              >
-                {t.calculator.metalGold}
-              </button>
-              <button
-                id="metal-silver-btn"
-                type="button"
-                aria-pressed={metal === 'silver'}
-                onClick={() => handleMetalChange('silver')}
-                className={`metal-switch-btn ${
-                  metal === 'silver' ? 'text-[#1C0808]' : 'text-[#EAD9D0]/80 hover:text-[#DFC17F]'
-                }`}
-              >
-                {t.calculator.metalSilver}
-              </button>
-            </div>
-          </div>
-
           {isRateUnavailable ? (
             <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-6 text-center">
               <AlertTriangle className="mx-auto h-6 w-6 text-amber-300" />
@@ -369,7 +346,7 @@ export function CalculatorPage({
               <a
                 href={buildWhatsAppUrl(
                   whatsappNumber,
-                  t.calculator.waAskMsg(metal, metal === 'silver' ? '999' : carat, grams.trim()),
+                  t.calculator.waAskMsg('gold', carat, grams.trim()),
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -381,76 +358,50 @@ export function CalculatorPage({
             </div>
           ) : (
             <form onSubmit={handleSubmit} noValidate className="space-y-5">
-              {metal === 'gold' ? (
-                <div>
-                  <span
-                    id="purity-label"
-                    className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC17F]"
-                  >
-                    {t.calculator.caratLabel}
-                  </span>
-                  <div
-                    role="group"
-                    aria-labelledby="purity-label"
-                    className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4"
-                  >
-                    {CARATS.map((option) => {
-                      const active = carat === option.key;
-                      const rateValue = getActiveRate(rates, 'gold', option.key);
-                      return (
-                        <button
-                          key={option.key}
-                          id={`carat-${option.key}`}
-                          type="button"
-                          onClick={() => handleCaratChange(option.key)}
-                          aria-pressed={active}
-                          className={`rounded-2xl border px-2.5 py-3 text-center transition cursor-pointer ${
-                            active
-                              ? 'border-[#DFC17F] bg-[#DFC17F]/16 text-[#F4E9E3]'
-                              : 'border-[#EAD9D0]/18 bg-[#1C0808]/55 text-[#CBB6AB] hover:border-[#DFC17F]/50'
-                          }`}
-                        >
-                          <span className="block text-lg font-semibold tracking-tight text-[#F4E9E3] font-numeric">
-                            {option.key}
-                          </span>
-                          <span className="mt-0.5 block text-[10px] text-[#DFC17F] font-numeric">
-                            {option.code}
-                          </span>
-                          <span className="mt-1 block text-[11px] text-[#CBB6AB]/80 font-numeric">
-                            {ratesLoading && rateValue === null
-                              ? '…'
-                              : `${formatINR(rateValue)}${t.rates.perGram}`}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+              <div>
+                <span
+                  id="purity-label"
+                  className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC17F]"
+                >
+                  {t.calculator.caratLabel}
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="purity-label"
+                  className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+                >
+                  {CARATS.map((option) => {
+                    const active = carat === option.key;
+                    const rateValue = getGoldRate(rates, option.key);
+                    return (
+                      <button
+                        key={option.key}
+                        id={`carat-${option.key}`}
+                        type="button"
+                        onClick={() => handleCaratChange(option.key)}
+                        aria-pressed={active}
+                        className={`rounded-2xl border px-2.5 py-3 text-center transition cursor-pointer ${
+                          active
+                            ? 'border-[#DFC17F] bg-[#DFC17F]/16 text-[#F4E9E3]'
+                            : 'border-[#EAD9D0]/18 bg-[#1C0808]/55 text-[#CBB6AB] hover:border-[#DFC17F]/50'
+                        }`}
+                      >
+                        <span className="block text-lg font-semibold tracking-tight text-[#F4E9E3] font-numeric">
+                          {option.key}
+                        </span>
+                        <span className="mt-0.5 block text-[10px] text-[#DFC17F] font-numeric">
+                          {option.code}
+                        </span>
+                        <span className="mt-1 block text-[11px] text-[#CBB6AB]/80 font-numeric">
+                          {ratesLoading && rateValue === null
+                            ? '…'
+                            : `${formatINR(rateValue)}${t.rates.perGram}`}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              ) : (
-                <div>
-                  <span className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC17F]">
-                    {t.calculator.caratLabel}
-                  </span>
-                  <div
-                    id="silver-purity-card"
-                    className="mt-2.5 flex items-center justify-between gap-4 rounded-2xl border border-[#DFC17F]/45 bg-[#DFC17F]/10 px-4 py-3.5"
-                  >
-                    <div>
-                      <p className="text-base font-semibold text-[#F4E9E3]">
-                        {t.calculator.silverTitle}
-                      </p>
-                      <p className="text-[11px] text-[#DFC17F] font-numeric">
-                        {t.calculator.silverCode}
-                      </p>
-                    </div>
-                    <p className="text-lg font-semibold text-[#F4E9E3] font-numeric">
-                      {ratesLoading && activeRate === null
-                        ? '…'
-                        : `${formatINR(activeRate, 2)}${t.rates.perGram}`}
-                    </p>
-                  </div>
-                </div>
-              )}
+              </div>
 
               <div>
                 <label
@@ -512,7 +463,7 @@ export function CalculatorPage({
                   <a
                     href={buildWhatsAppUrl(
                       whatsappNumber,
-                      t.calculator.waAskMsg(metal, metal === 'silver' ? '999' : carat, grams.trim()),
+                      t.calculator.waAskMsg('gold', carat, grams.trim()),
                     )}
                     target="_blank"
                     rel="noopener noreferrer"

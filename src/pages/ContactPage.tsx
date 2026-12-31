@@ -203,21 +203,32 @@ export function ContactPage({ shop, embedded = false }: ContactPageProps) {
                 </div>
               </div>
 
-              <span
-                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${
-                  isOpen
-                    ? 'bg-[#091A10] text-[#25D366]'
-                    : 'border border-[#D6B876]/30 bg-[#1C0808]/80 text-[#CBB6AB]'
-                }`}
-              >
+              <div className="flex shrink-0 flex-col items-end gap-1">
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    isOpen ? 'bg-[#25D366] motion-safe:animate-pulse' : 'bg-[#CBB6AB]/60'
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${
+                    isOpen
+                      ? 'bg-[#091A10] text-[#25D366]'
+                      : 'border border-[#D6B876]/30 bg-[#1C0808]/80 text-[#CBB6AB]'
                   }`}
-                  aria-hidden="true"
-                />
-                {isOpen ? t.contact.liveBadge : t.contact.closedBadge}
-              </span>
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isOpen ? 'bg-[#25D366] motion-safe:animate-pulse' : 'bg-[#CBB6AB]/60'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {isOpen ? t.contact.liveBadge : t.contact.closedBadge}
+                </span>
+                {istTime && (
+                  <span
+                    className={`text-[10px] leading-none font-numeric ${
+                      isOpen ? 'text-[#091A10]/80 font-medium' : 'text-[#CBB6AB]/75'
+                    }`}
+                  >
+                    {istTime} {t.contact.istLabel}
+                  </span>
+                )}
+              </div>
             </a>
           </div>
 
