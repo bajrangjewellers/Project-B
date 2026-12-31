@@ -306,7 +306,7 @@ export function startHourlySpotRateScheduler(): () => void {
 
   const timer = setInterval(() => {
     void refreshLiveSpotRates('auto-refresh').catch((err) => {
-      console.error('[SPOT] hourly refresh failed:', err instanceof Error ? err.message : err);
+      console.error('[SPOT] scheduled refresh failed:', err instanceof Error ? err.message : err);
     });
   }, config.spot.cacheTtlMs);
   timer.unref();

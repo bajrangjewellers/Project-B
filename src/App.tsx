@@ -171,7 +171,7 @@ export function App() {
     };
 
     loadInitial();
-    const intervalId = window.setInterval(refreshLive, 60 * 60 * 1000);
+    const intervalId = window.setInterval(refreshLive, 60 * 1000);
     document.addEventListener('visibilitychange', refreshLive);
     window.addEventListener('focus', refreshLive);
 

@@ -137,10 +137,10 @@ export const config = {
       const n = Number(process.env.SPOT_IMPORT_DUTY_FACTOR ?? '1.15');
       return Number.isFinite(n) && n >= 0.8 && n <= 1.6 ? n : 1.15;
     })(),
-    // Refresh interval in milliseconds (default 1 hour; override with SPOT_CACHE_MINUTES)
+    // Refresh interval in milliseconds (default 1 minute; override with SPOT_CACHE_MINUTES)
     cacheTtlMs: (() => {
-      const minutes = Number(process.env.SPOT_CACHE_MINUTES ?? '60');
-      const clamped = Number.isFinite(minutes) && minutes >= 1 && minutes <= 1440 ? minutes : 60;
+      const minutes = Number(process.env.SPOT_CACHE_MINUTES ?? '1');
+      const clamped = Number.isFinite(minutes) && minutes >= 1 && minutes <= 1440 ? minutes : 1;
       return Math.round(clamped * 60 * 1000);
     })(),
   },

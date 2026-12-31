@@ -1,7 +1,7 @@
 import type { RatesSnapshot } from '../types';
 
 const CACHE_KEY = 'bj_spot_rates_cache_v1';
-const HOURLY_TTL_MS = 60 * 60 * 1000;
+const CACHE_TTL_MS = 60 * 1000;
 const TROY_OZ_TO_GRAMS = 31.1034768;
 const INDIA_CUSTOMS_DUTY_FACTOR = 1.15;
 const REQUEST_TIMEOUT_MS = 8000;
@@ -69,8 +69,8 @@ function readCachedSnapshot(allowExpired = false): RatesSnapshot | null {
     if (!parsed || typeof parsed.fetchedAtMs !== 'number' || !parsed.snapshot) return null;
     if (parsed.snapshot.source !== 'LIVE_SPOT') return null;
     const ageMs = Date.now() - parsed.fetchedAtMs;
-    if (!allowExpired && (ageMs < 0 || ageMs >= HOURLY_TTL_MS)) return null;
-    return allowExpired && ageMs >= HOURLY_TTL_MS
+    if (!allowExpired && (ageMs < 0 || ageMs >= CACHE_TTL_MS)) return null;
+    return allowExpired && ageMs >= CACHE_TTL_MS
       ? { ...parsed.snapshot, isOld: true }
       : parsed.snapshot;
   } catch {
