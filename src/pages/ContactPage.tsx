@@ -459,10 +459,10 @@ export function ContactPage({ shop, embedded = false }: ContactPageProps) {
                   <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#DFC17F]">
                     {t.contact.quickRepliesLabel}
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     {t.contact.quickReplies.map((reply, idx) => (
                       <button
-                        key={reply}
+                        key={idx}
                         type="button"
                         aria-pressed={quickReplyIndex === idx}
                         onClick={() => {
@@ -470,7 +470,7 @@ export function ContactPage({ shop, embedded = false }: ContactPageProps) {
                           setEnquiry(reply);
                           if (formNotice?.type === 'err') setFormNotice(null);
                         }}
-                        className={`rounded-full border px-3.5 py-1.5 text-[11px] font-medium transition cursor-pointer ${
+                        className={`flex min-h-[40px] items-center justify-center rounded-full border px-3 py-1.5 text-center text-[11px] font-medium leading-tight transition cursor-pointer ${
                           quickReplyIndex === idx
                             ? 'border-[#25D366] bg-[#25D366]/18 text-[#E7F8ED]'
                             : 'border-[#D6B876]/26 bg-[#1C0808]/65 text-[#CBB6AB] hover:border-[#DFC17F] hover:text-[#EAD9D0]'

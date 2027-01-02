@@ -198,50 +198,125 @@
     scrollbar-width: none;
   }
 
-  /* Refined segmented language capsule */
+  /* Fixed-footprint segmented EN | हिं toggle with Venom liquid symbiote morph */
   .lang-switch {
     position: relative;
     display: inline-grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 44px 44px;
     align-items: center;
+    width: 96px;
+    height: 36px;
     border-radius: 9999px;
     padding: 3px;
-    background: rgba(30, 8, 9, 0.78);
+    background: linear-gradient(145deg, rgba(16, 4, 5, 0.92), rgba(32, 9, 10, 0.86));
     backdrop-filter: blur(18px) saturate(140%);
     -webkit-backdrop-filter: blur(18px) saturate(140%);
-    border: 1px solid rgba(214, 184, 118, 0.28);
+    border: 1px solid rgba(214, 184, 118, 0.32);
     box-shadow:
-      0 6px 20px rgba(0, 0, 0, 0.28),
+      0 6px 20px rgba(0, 0, 0, 0.34),
+      inset 0 2px 6px rgba(0, 0, 0, 0.5),
       inset 0 1px 0 rgba(234, 217, 208, 0.1);
   }
 
-  .lang-switch-thumb {
+  .lang-switch-goo {
     position: absolute;
-    top: 3px;
-    bottom: 3px;
-    left: 3px;
-    width: calc(50% - 3px);
-    border-radius: 9999px;
-    background: linear-gradient(135deg, #E2C686 0%, #D6B876 58%, #C4A058 100%);
-    box-shadow: 0 2px 10px rgba(214, 184, 118, 0.28);
-    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: inherit;
     pointer-events: none;
+    filter: url(#bj-venom-goo) drop-shadow(0 2px 8px rgba(214, 184, 118, 0.28));
+  }
+
+  .venom-blob {
+    position: absolute;
+    border-radius: 9999px;
+    background: #dfc17f;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .venom-blob-main {
+    top: 3px;
+    left: 3px;
+    width: 44px;
+    height: 28px;
+    transform: translateX(0);
+    transition: transform 520ms cubic-bezier(0.34, 1.56, 0.44, 1);
+  }
+
+  .venom-blob-main.is-hi {
+    transform: translateX(44px);
+  }
+
+  /* Leading & trailing symbiote droplets that stretch & snap during morph */
+  .venom-blob-lead {
+    top: 8px;
+    left: 16px;
+    width: 18px;
+    height: 18px;
+    transform: translateX(0) scale(0.8);
+    transition: transform 340ms cubic-bezier(0.22, 1.35, 0.4, 1);
+  }
+
+  .venom-blob-lead.is-hi {
+    transform: translateX(44px) scale(0.8);
+  }
+
+  .venom-blob-trail {
+    top: 10px;
+    left: 18px;
+    width: 14px;
+    height: 14px;
+    transform: translateX(0) scale(0.75);
+    transition: transform 620ms cubic-bezier(0.5, 0.02, 0.26, 1.28);
+  }
+
+  .venom-blob-trail.is-hi {
+    transform: translateX(44px) scale(0.75);
+  }
+
+  .lang-switch.venom-morphing.venom-to-hi .venom-blob-main {
+    animation: bj-venom-stretch-right 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .lang-switch.venom-morphing.venom-to-en .venom-blob-main {
+    animation: bj-venom-stretch-left 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .lang-switch.venom-morphing.venom-to-hi .venom-blob-trail,
+  .lang-switch.venom-morphing.venom-to-en .venom-blob-trail {
+    animation: bj-venom-drop-pulse 620ms ease-out;
+  }
+
+  .venom-edge-pulse {
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    border: 1px solid rgba(229, 205, 150, 0);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .lang-switch.venom-morphing .venom-edge-pulse {
+    animation: bj-venom-ring 560ms ease-out;
   }
 
   .lang-switch-btn {
     position: relative;
-    z-index: 1;
+    z-index: 3;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: 44px;
+    height: 28px;
     border-radius: 9999px;
-    padding: 0.28rem 0.68rem;
     font-size: 11px;
-    font-weight: 600;
-    line-height: 1.25;
+    font-weight: 700;
+    line-height: 1;
     white-space: nowrap;
     cursor: pointer;
-    transition: color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: color 260ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .lang-switch-en {
@@ -253,13 +328,13 @@
     font-family: "Noto Sans Devanagari", system-ui, sans-serif;
     letter-spacing: 0;
   }
-
 }
 
 /*
  * Hindi (Devanagari) Typography Fix:
  * Wide letter-spacing breaks Devanagari conjuncts & detaches matras (e.g. कलेक्शन -> क ले क् श न).
- * Explicitly override all Tailwind tracking-* utilities when html[lang="hi"].
+ * Explicitly override Tailwind tracking-* utilities when html[lang="hi"], while keeping
+ * vertical line-height rhythm matched to English so elements stay locked in place.
  */
 html[lang="hi"] .font-display,
 html[lang="hi"] h1,
@@ -276,105 +351,173 @@ html[lang="hi"] .italic {
   font-style: normal !important;
 }
 
-/* Balance top-bar Hindi wordmark prominence against Bodoni Moda English */
+/* Keep top-bar Hindi wordmark optically balanced & same vertical height as English */
 html[lang="hi"] header a span.font-display {
-  font-size: 1.125rem;
+  font-size: 1.05rem;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1;
 }
 
 @media (min-width: 640px) {
   html[lang="hi"] header a span.font-display {
-    font-size: 1.25rem;
+    font-size: 1.15rem;
   }
 }
 
 @media (min-width: 1024px) {
   html[lang="hi"] header a span.font-display {
-    font-size: 1.45rem;
+    font-size: 1.32rem;
   }
 }
 
-/* Optical size compensation: Noto Sans Devanagari has a smaller visual height than tracked uppercase Manrope */
+/* Optical size compensation without bloating vertical box heights */
 html[lang="hi"] main h1 {
-  line-height: 1.18;
+  line-height: 1.16;
 }
 
 html[lang="hi"] main [class*="text-[10px]"],
 html[lang="hi"] footer [class*="text-[10px]"] {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 500;
+  line-height: 1.3;
 }
 
 html[lang="hi"] main [class*="text-[10.5px]"],
 html[lang="hi"] footer [class*="text-[10.5px]"] {
-  font-size: 0.82rem;
+  font-size: 0.76rem;
+  line-height: 1.3;
 }
 
 html[lang="hi"] main [class*="text-[11px]"],
 html[lang="hi"] footer [class*="text-[11px]"] {
-  font-size: 0.85rem;
+  font-size: 0.78rem;
+  line-height: 1.32;
 }
 
 html[lang="hi"] main .text-xs,
 html[lang="hi"] footer .text-xs {
-  font-size: 0.88rem;
-  line-height: 1.5;
+  font-size: 0.82rem;
+  line-height: 1.45;
 }
 
 html[lang="hi"] main [class*="text-[13px]"],
 html[lang="hi"] main [class*="text-[13.5px]"] {
-  font-size: 0.94rem;
-  line-height: 1.6;
+  font-size: 0.88rem;
+  line-height: 1.5;
 }
 
 html[lang="hi"] main .text-sm,
 html[lang="hi"] footer .text-sm {
-  font-size: 0.98rem;
-  line-height: 1.6;
+  font-size: 0.92rem;
+  line-height: 1.52;
 }
 
-/* Keep navbar links balanced and crisp in Hindi across tablet and desktop */
+/* Keep navbar links identical height and balanced in Hindi across tablet and desktop */
 html[lang="hi"] header nav a {
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   font-weight: 500;
+  line-height: 1;
 }
 
 @media (min-width: 1024px) {
   html[lang="hi"] header nav a {
-    font-size: 0.95rem;
+    font-size: 0.88rem;
   }
 }
 
-/* Give hero & primary Hindi buttons equivalent presence to uppercase English pills */
+/* Keep Hindi rounded-full button font crisp without expanding button height */
 html[lang="hi"] main a[class*="rounded-full"],
 html[lang="hi"] main button[class*="rounded-full"] {
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   font-weight: 500;
+  line-height: 1.15;
 }
 
-/* Keep rate strip legible in Hindi while fitting cleanly without clipping at 768px */
+/* Keep rate strip legible in Hindi while preserving aligned pill height */
 html[lang="hi"] .rate-strip [class*="text-[9px]"] {
   font-size: 9.5px;
+  line-height: 1;
 }
 
 html[lang="hi"] .rate-strip [class*="text-[9.5px]"] {
-  font-size: 10px;
+  font-size: 9.5px;
+  line-height: 1;
 }
 
 html[lang="hi"] .rate-strip .glass-rate-pill {
   font-size: 10.5px;
+  line-height: 1;
 }
 
 @media (min-width: 1024px) {
-  html[lang="hi"] .rate-strip [class*="text-[9px]"] {
-    font-size: 10.5px;
-  }
+  html[lang="hi"] .rate-strip [class*="text-[9px]"],
   html[lang="hi"] .rate-strip [class*="text-[9.5px]"] {
-    font-size: 10.5px;
+    font-size: 10px;
   }
   html[lang="hi"] .rate-strip .glass-rate-pill {
-    font-size: 11.5px;
+    font-size: 11px;
+  }
+}
+
+@keyframes bj-venom-stretch-right {
+  0% {
+    transform: translateX(0) scaleX(1) scaleY(1);
+  }
+  30% {
+    transform: translateX(14px) scaleX(1.52) scaleY(0.76);
+  }
+  58% {
+    transform: translateX(46px) scaleX(0.92) scaleY(1.1);
+  }
+  78% {
+    transform: translateX(43px) scaleX(1.06) scaleY(0.96);
+  }
+  100% {
+    transform: translateX(44px) scaleX(1) scaleY(1);
+  }
+}
+
+@keyframes bj-venom-stretch-left {
+  0% {
+    transform: translateX(44px) scaleX(1) scaleY(1);
+  }
+  30% {
+    transform: translateX(30px) scaleX(1.52) scaleY(0.76);
+  }
+  58% {
+    transform: translateX(-2px) scaleX(0.92) scaleY(1.1);
+  }
+  78% {
+    transform: translateX(1px) scaleX(1.06) scaleY(0.96);
+  }
+  100% {
+    transform: translateX(0) scaleX(1) scaleY(1);
+  }
+}
+
+@keyframes bj-venom-drop-pulse {
+  0% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  42% {
+    opacity: 1;
+    filter: brightness(1.18);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+@keyframes bj-venom-ring {
+  0% {
+    border-color: rgba(229, 205, 150, 0.72);
+    box-shadow: 0 0 0 0 rgba(214, 184, 118, 0.36), inset 0 0 12px rgba(0, 0, 0, 0.75);
+  }
+  100% {
+    border-color: rgba(229, 205, 150, 0);
+    box-shadow: 0 0 0 7px rgba(214, 184, 118, 0), inset 0 0 0 rgba(0, 0, 0, 0);
   }
 }
 
@@ -401,10 +544,21 @@ html[lang="hi"] .rate-strip .glass-rate-pill {
 }
 
 @keyframes bj-lang-fade {
-  from {
-    opacity: 0.86;
+  0% {
+    opacity: 0.28;
+    transform: translateY(3px);
   }
-  to {
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bj-lang-fade-inline {
+  0% {
+    opacity: 0.32;
+  }
+  100% {
     opacity: 1;
   }
 }
@@ -418,7 +572,11 @@ html[lang="hi"] .rate-strip .glass-rate-pill {
 }
 
 .lang-transition {
-  animation: bj-lang-fade 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: bj-lang-fade 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lang-fade-inline {
+  animation: bj-lang-fade-inline 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -427,8 +585,15 @@ html[lang="hi"] .rate-strip .glass-rate-pill {
   }
   .page-enter,
   .drawer-enter,
-  .lang-transition {
+  .lang-transition,
+  .lang-fade-inline,
+  .venom-blob,
+  .venom-edge-pulse {
     animation: none !important;
+    transition: none !important;
+  }
+  .lang-transition,
+  .lang-fade-inline {
     opacity: 1 !important;
     transform: none !important;
   }

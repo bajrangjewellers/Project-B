@@ -82,24 +82,26 @@ export function HomePage({ products, about, rates, ratesLoading, shop, onRefresh
         </div>
 
         <div className="relative z-10 mx-auto max-w-4xl text-center">
-          <p className="text-[11px] font-normal uppercase tracking-[0.36em] text-[#EAD9D0]/86 sm:text-xs">
+          <p className="min-h-[18px] text-[11px] font-normal uppercase tracking-[0.36em] leading-tight text-[#EAD9D0]/86 sm:text-xs">
             {t.home.eyebrow}
           </p>
 
-          <h1 className="font-display mt-6 text-[clamp(3rem,8.4vw,6.35rem)] font-normal leading-[1.01] tracking-[-0.015em] text-[#F4E9E3] drop-shadow-[0_4px_24px_rgba(0,0,0,0.4)]">
-            <span>{t.home.heroLine1} </span>
-            <em className="italic font-normal text-[#DFC17F]">{t.home.heroItalic}</em>
-            <br />
-            <span>{t.home.heroLine2}</span>
-          </h1>
+          <div className="mt-6 flex min-h-[120px] items-center justify-center sm:min-h-[168px] lg:min-h-[214px]">
+            <h1 className="font-display text-[clamp(2.85rem,8.4vw,6.35rem)] font-normal leading-[1.03] tracking-[-0.015em] text-[#F4E9E3] drop-shadow-[0_4px_24px_rgba(0,0,0,0.4)]">
+              <span>{t.home.heroLine1} </span>
+              <em className="italic font-normal text-[#DFC17F]">{t.home.heroItalic}</em>
+              <br />
+              <span>{t.home.heroLine2}</span>
+            </h1>
+          </div>
 
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+          <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-3.5">
             <Link
               to="/collection"
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#DFC17F] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#1C0808] transition hover:bg-[#EAD19A] sm:text-[12px]"
+              className="inline-flex h-[44px] w-[228px] items-center justify-center gap-2 rounded-full bg-[#DFC17F] px-5 text-xs font-semibold uppercase tracking-[0.16em] leading-none whitespace-nowrap text-[#1C0808] transition hover:bg-[#EAD19A] sm:text-[12px]"
             >
               <span>{t.home.ctaExplore}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </Link>
             <a
               href="#calculator"
@@ -111,7 +113,7 @@ export function HomePage({ products, about, rates, ratesLoading, shop, onRefresh
                   block: 'start',
                 });
               }}
-              className="inline-flex items-center justify-center rounded-full border border-[#EAD9D0]/26 bg-[#1C0808]/45 px-6 py-2.5 text-xs font-medium uppercase tracking-[0.16em] text-[#EAD9D0]/92 backdrop-blur-sm transition hover:border-[#DFC17F]/65 hover:text-[#DFC17F] sm:text-[12px]"
+              className="inline-flex h-[44px] w-[228px] items-center justify-center rounded-full border border-[#EAD9D0]/26 bg-[#1C0808]/45 px-5 text-xs font-medium uppercase tracking-[0.16em] leading-none whitespace-nowrap text-[#EAD9D0]/92 backdrop-blur-sm transition hover:border-[#DFC17F]/65 hover:text-[#DFC17F] sm:text-[12px]"
             >
               <span>{t.home.ctaCalculate}</span>
             </a>

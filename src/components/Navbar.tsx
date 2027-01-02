@@ -11,9 +11,15 @@ interface NavbarProps {
   rates: RatesSnapshot | null;
   ratesLoading: boolean;
   hasCustomLogo?: boolean;
+  langTransition?: boolean;
 }
 
-export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarProps) {
+export function Navbar({
+  rates,
+  ratesLoading,
+  hasCustomLogo = false,
+  langTransition = false,
+}: NavbarProps) {
   const { t } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
@@ -67,12 +73,12 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
       )}
 
       <div className="relative z-50">
-        <div className="glass-nav mx-auto flex h-13 max-w-7xl items-center justify-between gap-2 rounded-full px-3.5 sm:h-14 sm:gap-3 sm:px-5 lg:gap-4 lg:px-6">
+        <div className="glass-nav mx-auto flex h-13 max-w-7xl items-center justify-between gap-2 rounded-full px-3.5 sm:h-14 sm:gap-3 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-6">
           {/* Left: Italic Gold Wordmark (+ custom logo when uploaded) */}
           <Link
             to="/"
             onClick={() => handleLinkClick('/')}
-            className="flex shrink-0 items-center gap-2 sm:gap-2.5 group focus-visible:rounded-full"
+            className="flex h-9 shrink-0 items-center gap-2 sm:gap-2.5 lg:justify-self-start group focus-visible:rounded-full"
           >
             {hasCustomLogo && (
               <BrandLogo
@@ -82,13 +88,22 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
                 className="h-8 sm:h-9 transition-transform group-hover:scale-105"
               />
             )}
-            <span className="font-display italic whitespace-nowrap text-[15.5px] sm:text-[17px] lg:text-[21px] font-medium tracking-wide text-[#DFC17F] leading-none">
+            <span
+              className={`font-display italic whitespace-nowrap text-[15.5px] sm:text-[17px] lg:text-[21px] font-medium tracking-wide text-[#DFC17F] leading-none${
+                langTransition ? ' lang-fade-inline' : ''
+              }`}
+            >
               {t.brandName}
             </span>
           </Link>
 
-          {/* Center: Clean Editorial Nav Links on Tablet & Desktop */}
-          <nav className="hidden md:flex items-center gap-3 lg:gap-6" aria-label={t.nav.mainAria}>
+          {/* Center: Fixed-slot editorial nav links — dead-center across EN & HI */}
+          <nav
+            className={`hidden md:flex md:items-center lg:justify-self-center gap-1.5 lg:gap-2.5${
+              langTransition ? ' lang-fade-inline' : ''
+            }`}
+            aria-label={t.nav.mainAria}
+          >
             {links.map((link) => (
               <NavLink
                 key={link.key}
@@ -97,9 +112,9 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
                 onClick={() => handleLinkClick(link.to)}
                 className={({ isActive }) => {
                   const active = link.activeOverride !== undefined ? link.activeOverride : isActive;
-                  return `relative py-1 text-[10.5px] lg:text-[11px] font-medium uppercase tracking-[0.12em] lg:tracking-[0.18em] whitespace-nowrap transition-colors ${
+                  return `relative inline-flex h-7 md:min-w-[66px] lg:w-[104px] items-center justify-center px-1 text-[10.5px] lg:text-[11px] font-medium uppercase tracking-[0.1em] lg:tracking-[0.16em] whitespace-nowrap leading-none transition-colors ${
                     active
-                      ? 'text-[#F4E9E3] after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:bg-[#DFC17F]'
+                      ? 'text-[#F4E9E3] after:absolute after:inset-x-2 lg:after:inset-x-3 after:-bottom-0.5 after:h-px after:bg-[#DFC17F]'
                       : 'text-[#CBB6AB]/80 hover:text-[#DFC17F]'
                   }`;
                 }}
@@ -110,7 +125,7 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
           </nav>
 
           {/* Right: Language Switch + Mobile Drawer Toggle */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 lg:justify-self-end">
             <LanguageWidget />
 
             <button
@@ -120,7 +135,7 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
               aria-expanded={menuOpen}
               aria-controls="mobile-nav-drawer"
               aria-label={menuOpen ? t.nav.menuClose : t.nav.menuOpen}
-              className="glass-pill inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full text-[#DFC17F] md:hidden cursor-pointer"
+              className="glass-pill inline-flex h-8.5 w-8.5 sm:h-9 sm:w-9 items-center justify-center rounded-full text-[#DFC17F] md:hidden cursor-pointer"
             >
               {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -128,7 +143,7 @@ export function Navbar({ rates, ratesLoading, hasCustomLogo = false }: NavbarPro
         </div>
 
         {/* Unified Live Rate Strip (24K · 22K · 20K · 18K · Silver 999) on desktop & mobile */}
-        <div className="mt-2 px-0.5">
+        <div className={`mt-2 px-0.5${langTransition ? ' lang-fade-inline' : ''}`}>
           <RateStrip rates={rates} loading={ratesLoading} />
         </div>
 

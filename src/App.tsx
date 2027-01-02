@@ -127,7 +127,7 @@ export function App() {
     }
     setLangTransition(false);
     const raf = window.requestAnimationFrame(() => setLangTransition(true));
-    const timer = window.setTimeout(() => setLangTransition(false), 260);
+    const timer = window.setTimeout(() => setLangTransition(false), 320);
     return () => {
       window.cancelAnimationFrame(raf);
       window.clearTimeout(timer);
@@ -199,7 +199,12 @@ export function App() {
         {t.nav.skipToContent}
       </a>
       <div className="flex min-h-screen flex-col">
-        <Navbar rates={rates} ratesLoading={ratesLoading} hasCustomLogo={shop?.hasCustomLogo !== false} />
+        <Navbar
+          rates={rates}
+          ratesLoading={ratesLoading}
+          hasCustomLogo={shop?.hasCustomLogo !== false}
+          langTransition={langTransition}
+        />
         <main id="main-content" className={`flex-1${langTransition ? ' lang-transition' : ''}`}>
           <AnimatedRoutes
             products={products}
@@ -210,7 +215,9 @@ export function App() {
             onRefreshRates={refreshRates}
           />
         </main>
-        <Footer shop={shop} rates={rates} />
+        <div className={langTransition ? 'lang-transition' : ''}>
+          <Footer shop={shop} rates={rates} />
+        </div>
       </div>
       <FloatingWhatsApp shop={shop} />
     </MotionConfig>

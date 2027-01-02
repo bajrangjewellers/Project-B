@@ -59,7 +59,7 @@ export function RateStrip({ rates, loading }: RateStripProps) {
     >
       {showBadge && (
         <span
-          className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-1.5 lg:px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${badgeTone}`}
+          className={`shrink-0 inline-flex h-[20px] min-w-[46px] items-center justify-center gap-1 rounded-full border px-1.5 lg:px-2 text-[9px] font-bold tracking-wider uppercase leading-none ${badgeTone}`}
         >
           {isUnavailable ? null : rates.isOld ? (
             <AlertTriangle className="h-2.5 w-2.5" />
@@ -79,7 +79,7 @@ export function RateStrip({ rates, loading }: RateStripProps) {
       {items.map((item) => (
         <div
           key={item.key}
-          className="glass-rate-pill shrink-0 flex items-center gap-0.5 lg:gap-1 rounded-full px-1.5 lg:px-2.5 py-0.5 text-[10px] lg:text-[11px] whitespace-nowrap"
+          className="glass-rate-pill shrink-0 flex h-[22px] items-center justify-center gap-0.5 lg:gap-1 md:min-w-[106px] lg:min-w-[120px] rounded-full px-1.5 lg:px-2.5 text-[10px] lg:text-[11px] leading-none whitespace-nowrap"
         >
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.dot}`} aria-hidden="true" />
           <span className="text-[#CBB6AB]">{item.label}</span>
@@ -91,7 +91,7 @@ export function RateStrip({ rates, loading }: RateStripProps) {
       ))}
 
       {rates?.lastUpdated && (
-        <span className="shrink-0 pr-0.5 lg:pr-1 text-[9.5px] lg:text-[10px] text-[#CBB6AB]/62 whitespace-nowrap font-numeric">
+        <span className="shrink-0 inline-flex min-w-[82px] lg:min-w-[96px] justify-center pr-0.5 lg:pr-1 text-[9.5px] lg:text-[10px] text-[#CBB6AB]/62 leading-none whitespace-nowrap font-numeric">
           {formatUpdatedTime(rates.marketUpdatedAt ?? rates.lastUpdated, lang)}
         </span>
       )}
