@@ -1,6 +1,7 @@
 import { fetchHourlySpotFallback } from './ratesFallback';
-import { fetchSanityCollectionFallback } from './sanityFallback';
+import { fetchSanityAboutFallback, fetchSanityCollectionFallback } from './sanityFallback';
 import type {
+  AboutContent,
   CalculateResponse,
   CaratKey,
   Language,
@@ -82,11 +83,24 @@ async function getProductsWithFallback(
   }
 }
 
+async function getAboutWithFallback(): Promise<{ about: AboutContent | null; source?: string }> {
+  try {
+    const data = await fetchJson<{ about: AboutContent | null; source?: string }>('/api/about');
+    if (data && 'about' in data) return data;
+    throw new Error('Unexpected /api/about payload');
+  } catch (err) {
+    const fallback = await fetchSanityAboutFallback();
+    if (fallback) return fallback;
+    throw err;
+  }
+}
+
 export const api = {
   getShop: () => fetchJson<ShopInfo>('/api/shop'),
   getRates: () => getRatesWithFallback(),
   getProducts: (category?: ProductCategory | 'all', featured?: boolean) =>
     getProductsWithFallback(category, featured),
+  getAbout: () => getAboutWithFallback(),
   calculateMetal: (metal: MetalKey, carat: CaratKey | '999', grams: string) =>
     fetchJson<CalculateResponse>('/api/calculate', {
       method: 'POST',

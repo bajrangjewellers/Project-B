@@ -12,7 +12,7 @@ import {
   validateCalculatorInput,
 } from '../services/calculator.js';
 import { getPublicRatesSnapshot } from '../services/rates.js';
-import { getCollectionProducts } from '../services/sanity.js';
+import { getAboutPage, getCollectionProducts } from '../services/sanity.js';
 import { getShopStatus } from '../services/shopStatus.js';
 
 const checkEnquiryRateLimit = createRateLimiter({
@@ -86,6 +86,16 @@ publicRouter.get('/products', async (req, res) => {
   } catch (err) {
     console.error('[API /products] error:', (err as Error).message);
     res.json({ products: CATALOG, source: 'static-fallback' });
+  }
+});
+
+publicRouter.get('/about', async (_req, res) => {
+  try {
+    const result = await getAboutPage();
+    res.json(result);
+  } catch (err) {
+    console.error('[API /about] error:', (err as Error).message);
+    res.json({ about: null, source: 'static-fallback' });
   }
 });
 

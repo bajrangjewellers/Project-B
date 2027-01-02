@@ -1,4 +1,4 @@
-import type { ProductCategory, ProductItem } from '../types';
+import type { AboutContent, AboutHighlight, ProductCategory, ProductItem } from '../types';
 
 const DEFAULT_PROJECT_ID = 't9i5t02s';
 const DEFAULT_DATASET = 'production';
@@ -25,7 +25,28 @@ const COLLECTION_GROQ_QUERY = `*[_type == "product"] | order(coalesce(sortOrder,
   imagePath
 }`;
 
+const ABOUT_GROQ_QUERY = `*[_id == "aboutPage"][0] {
+  eyebrowEn,
+  eyebrowHi,
+  headingEn,
+  headingHi,
+  subtitleEn,
+  subtitleHi,
+  "showroomImageUrl": showroomImage.asset->url,
+  showroomImagePath,
+  imageAltEn,
+  imageAltHi,
+  highlights[]{
+    _key,
+    labelEn,
+    labelHi,
+    valueEn,
+    valueHi
+  }
+}`;
+
 let cachedAll: { key: string; products: ProductItem[]; fetchedAtMs: number } | null = null;
+let cachedAbout: { key: string; about: AboutContent | null; fetchedAtMs: number } | null = null;
 
 function hasDotDotSegment(val: string): boolean {
   if (val.includes('..') || /%2e%2e/i.test(val)) return true;
@@ -200,6 +221,88 @@ export async function fetchSanityCollectionFallback(
       products: filterProducts(products, category, featured),
       source: 'sanity',
     };
+  } catch {
+    return null;
+  }
+}
+
+function normalizeAbout(raw: unknown): AboutContent | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const doc = raw as Record<string, unknown>;
+
+  const headingEn = cleanText(doc.headingEn, 120);
+  const headingHi = cleanText(doc.headingHi, 160);
+  if (!headingEn && !headingHi) return null;
+
+  const eyebrowEn = cleanText(doc.eyebrowEn, 60);
+  const eyebrowHi = cleanText(doc.eyebrowHi, 80);
+  const subtitleEn = cleanText(doc.subtitleEn, 600);
+  const subtitleHi = cleanText(doc.subtitleHi, 800);
+  const imageAltEn = cleanText(doc.imageAltEn, 160);
+  const imageAltHi = cleanText(doc.imageAltHi, 200);
+  const image = sanitizeImageUrl(doc.showroomImageUrl) ?? sanitizeImageUrl(doc.showroomImagePath);
+
+  const highlights: AboutHighlight[] = [];
+  if (Array.isArray(doc.highlights)) {
+    for (let i = 0; i < doc.highlights.length && highlights.length < 4; i += 1) {
+      const entry = doc.highlights[i];
+      if (!entry || typeof entry !== 'object') continue;
+      const h = entry as Record<string, unknown>;
+      const labelEn = cleanText(h.labelEn, 40);
+      const labelHi = cleanText(h.labelHi, 60);
+      const valueEn = cleanText(h.valueEn, 60);
+      const valueHi = cleanText(h.valueHi, 80);
+      if ((!labelEn && !labelHi) || (!valueEn && !valueHi)) continue;
+      const rawKey = cleanText(h._key, 48);
+      const key = rawKey && /^[a-zA-Z0-9._-]+$/.test(rawKey) ? rawKey : `highlight-${i}`;
+      highlights.push({
+        _key: key,
+        label: { en: labelEn || labelHi, hi: labelHi || labelEn },
+        value: { en: valueEn || valueHi, hi: valueHi || valueEn },
+      });
+    }
+  }
+
+  return {
+    eyebrow: { en: eyebrowEn || eyebrowHi, hi: eyebrowHi || eyebrowEn },
+    heading: { en: headingEn || headingHi, hi: headingHi || headingEn },
+    subtitle: { en: subtitleEn || subtitleHi, hi: subtitleHi || subtitleEn },
+    image,
+    imageAlt: { en: imageAltEn || imageAltHi, hi: imageAltHi || imageAltEn },
+    highlights,
+  };
+}
+
+/**
+ * Public read-only Sanity CDN fallback for About / Our Showroom when /api/about is unavailable.
+ */
+export async function fetchSanityAboutFallback(): Promise<{ about: AboutContent | null; source: 'sanity' } | null> {
+  const cfg = getSanityPublicConfig();
+  if (!cfg) return null;
+
+  const key = `${cfg.projectId}|${cfg.dataset}|${cfg.apiVersion}`;
+  if (cachedAbout && cachedAbout.key === key && Date.now() - cachedAbout.fetchedAtMs < CACHE_TTL_MS) {
+    return { about: cachedAbout.about, source: 'sanity' };
+  }
+
+  const url = new URL(
+    `https://${cfg.projectId}.apicdn.sanity.io/v${cfg.apiVersion}/data/query/${encodeURIComponent(cfg.dataset)}`,
+  );
+  url.searchParams.set('query', ABOUT_GROQ_QUERY);
+  url.searchParams.set('perspective', 'published');
+
+  try {
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return null;
+    const payload = (await res.json()) as { result?: unknown } | null;
+    if (!payload || !('result' in payload)) return null;
+
+    const about = normalizeAbout(payload.result);
+    cachedAbout = { key, about, fetchedAtMs: Date.now() };
+    return { about, source: 'sanity' };
   } catch {
     return null;
   }

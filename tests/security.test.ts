@@ -6,6 +6,7 @@ import { ibjaDateToIso } from '../server/services/ibja.js';
 import { evaluateStaleness } from '../server/services/rates.js';
 import {
   buildSanityQueryUrl,
+  normalizeAboutPage,
   normalizeSanityResponse,
   sanitizeSanityImageUrl,
 } from '../server/services/sanity.js';
@@ -261,4 +262,45 @@ test('getPublicRatesSnapshot returns UNAVAILABLE (never fake SAMPLE rates) when 
   assert.equal(snap.isOld, true);
   assert.equal(snap.isOverDayOldOnTradingDay, true);
   assert.equal('isSample' in snap, false);
+});
+
+test('normalizeAboutPage validates fields, drops unsafe images/highlights, and preserves _key', () => {
+  assert.equal(normalizeAboutPage(null), null);
+  assert.equal(normalizeAboutPage({ eyebrowEn: 'OUR SHOWROOM' }), null);
+
+  const normalized = normalizeAboutPage({
+    eyebrowEn: 'OUR SHOWROOM',
+    eyebrowHi: 'हमारा शोरूम',
+    headingEn: 'Honest purity, local trust.',
+    headingHi: 'ईमानदार शुद्धता, स्थानीय विश्वास।',
+    subtitleEn: 'BIS hallmarked gold jewellery.',
+    showroomImageUrl: 'https://evil.example/showroom.webp',
+    showroomImagePath: '/images/showroom.webp',
+    imageAltEn: 'Showroom interior',
+    highlights: [
+      { _key: 'purity', labelEn: 'PURITY', labelHi: 'शुद्धता', valueEn: '24K · 22K' },
+      { _key: 'bad key!', labelEn: 'HOURS', valueEn: '10 AM – 8 PM' },
+      { _key: 'empty', labelEn: '', valueEn: '' },
+      { _key: 'h3', labelEn: 'HALLMARK', valueEn: 'BIS / HUID' },
+      { _key: 'h4', labelEn: 'EXCHANGE', valueEn: 'Old gold' },
+      { _key: 'h5-extra', labelEn: 'EXTRA', valueEn: 'Should drop' },
+    ],
+  });
+
+  assert.ok(normalized !== null);
+  assert.equal(normalized.heading.en, 'Honest purity, local trust.');
+  assert.equal(normalized.subtitle.hi, 'BIS hallmarked gold jewellery.');
+  assert.equal(normalized.image, '/images/showroom.webp');
+  assert.equal(normalized.highlights.length, 4);
+  assert.equal(normalized.highlights[0]._key, 'purity');
+  assert.equal(normalized.highlights[1]._key, 'highlight-1');
+  assert.equal(normalized.highlights[3]._key, 'h4');
+
+  const unsafeOnly = normalizeAboutPage({
+    headingEn: 'Test Heading',
+    showroomImageUrl: 'javascript:alert(1)',
+    showroomImagePath: '/images/../secret.png',
+  });
+  assert.ok(unsafeOnly !== null);
+  assert.equal(unsafeOnly.image, null);
 });

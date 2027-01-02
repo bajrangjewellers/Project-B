@@ -19,6 +19,21 @@ export interface ProductItem {
   finish: { en: string; hi: string };
 }
 
+export interface AboutHighlight {
+  _key: string;
+  label: { en: string; hi: string };
+  value: { en: string; hi: string };
+}
+
+export interface AboutContent {
+  eyebrow: { en: string; hi: string };
+  heading: { en: string; hi: string };
+  subtitle: { en: string; hi: string };
+  image: string | null;
+  imageAlt: { en: string; hi: string };
+  highlights: AboutHighlight[];
+}
+
 export interface RatesSnapshot {
   gold24kPerGram: number | null;
   gold22kPerGram: number | null;

@@ -10,22 +10,42 @@ import { CalculatorPage } from './CalculatorPage';
 import { ContactPage } from './ContactPage';
 import { DEFAULT_SHOP_DETAILS } from '../lib/format';
 import { useLanguage } from '../lib/i18n';
-import type { ProductItem, RatesSnapshot, ShopInfo } from '../types';
+import type { AboutContent, ProductItem, RatesSnapshot, ShopInfo } from '../types';
 
 interface HomePageProps {
   products: ProductItem[];
+  about: AboutContent | null;
   rates: RatesSnapshot | null;
   ratesLoading: boolean;
   shop: ShopInfo | null;
   onRefreshRates: () => Promise<RatesSnapshot | null>;
 }
 
-export function HomePage({ products, rates, ratesLoading, shop, onRefreshRates }: HomePageProps) {
-  const { t } = useLanguage();
+export function HomePage({ products, about, rates, ratesLoading, shop, onRefreshRates }: HomePageProps) {
+  const { lang, t } = useLanguage();
   const [selected, setSelected] = useState<ProductItem | null>(null);
 
   const whatsappNumber = shop?.whatsappNumber ?? DEFAULT_SHOP_DETAILS.whatsappNumber;
   const carouselProducts = products.slice(0, 6);
+
+  const aboutEyebrow = about?.eyebrow?.[lang] || t.home.atelierEyebrow;
+  const aboutHeading = about?.heading?.[lang] || t.home.atelierHeading;
+  const aboutSubtitle = about?.subtitle?.[lang] || t.home.atelierSub;
+  const aboutImage = about?.image || '/images/showroom.webp';
+  const aboutImageAlt = about?.imageAlt?.[lang] || t.home.workshopAlt;
+  const aboutHighlights =
+    about && about.highlights.length > 0
+      ? about.highlights.map((item) => ({
+          key: item._key,
+          label: item.label[lang],
+          value: item.value[lang],
+        }))
+      : [
+          { key: 'lead', label: t.home.craftCard.leadLabel, value: t.home.craftCard.leadValue },
+          { key: 'deposit', label: t.home.craftCard.depositLabel, value: t.home.craftCard.depositValue },
+          { key: 'metals', label: t.home.craftCard.metalsLabel, value: t.home.craftCard.metalsValue },
+          { key: 'includes', label: t.home.craftCard.includesLabel, value: t.home.craftCard.includesValue },
+        ];
 
   return (
     <>
@@ -197,8 +217,8 @@ export function HomePage({ products, rates, ratesLoading, shop, onRefreshRates }
       >
         <Reveal className="relative aspect-[16/9] w-full overflow-hidden bg-[#140505] lg:col-span-7 lg:self-center">
           <img
-            src="/images/showroom.webp"
-            alt={t.home.workshopAlt}
+            src={aboutImage}
+            alt={aboutImageAlt}
             width={1600}
             height={900}
             loading="lazy"
@@ -214,50 +234,28 @@ export function HomePage({ products, rates, ratesLoading, shop, onRefreshRates }
         <Reveal delay={0.08} className="flex flex-col items-center justify-center bg-[#230B0C] px-4 py-9 sm:px-8 sm:py-10 lg:col-span-5 lg:px-8 lg:py-7">
           <div className="w-full max-w-md">
             <p className="text-[10px] font-medium uppercase tracking-[0.28em] text-[#DFC17F]">
-              {t.home.atelierEyebrow}
+              {aboutEyebrow}
             </p>
             <h2 className="font-display mt-2 text-2xl font-normal leading-tight text-[#F4E9E3] sm:text-[34px]">
-              {t.home.atelierHeading}
+              {aboutHeading}
             </h2>
             <p className="mt-2 text-xs font-light leading-relaxed text-[#CBB6AB]/85 sm:text-[13px]">
-              {t.home.atelierSub}
+              {aboutSubtitle}
             </p>
           </div>
 
           <GlassCard glow className="mt-5 w-full max-w-md p-4 sm:p-6">
             <dl className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-6 sm:gap-y-5">
-              <div className="min-w-0">
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/65">
-                  {t.home.craftCard.leadLabel}
-                </dt>
-                <dd className="font-display mt-1 text-[12px] leading-snug font-medium text-[#EAD9D0] font-numeric whitespace-nowrap sm:text-[15px]">
-                  {t.home.craftCard.leadValue}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/65">
-                  {t.home.craftCard.depositLabel}
-                </dt>
-                <dd className="font-display mt-1 text-[14px] leading-snug font-medium text-[#EAD9D0] font-numeric sm:text-[16px]">
-                  {t.home.craftCard.depositValue}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/65">
-                  {t.home.craftCard.metalsLabel}
-                </dt>
-                <dd className="font-display mt-1 text-[14px] leading-snug font-medium text-[#EAD9D0] font-numeric sm:text-[16px]">
-                  {t.home.craftCard.metalsValue}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/65">
-                  {t.home.craftCard.includesLabel}
-                </dt>
-                <dd className="font-display mt-1 text-[14px] leading-snug font-medium text-[#EAD9D0] sm:text-[16px]">
-                  {t.home.craftCard.includesValue}
-                </dd>
-              </div>
+              {aboutHighlights.map((item) => (
+                <div key={item.key} className="min-w-0">
+                  <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#CBB6AB]/65">
+                    {item.label}
+                  </dt>
+                  <dd className="font-display mt-1 text-[13px] leading-snug font-medium text-[#EAD9D0] font-numeric sm:text-[15px]">
+                    {item.value}
+                  </dd>
+                </div>
+              ))}
             </dl>
           </GlassCard>
         </Reveal>

@@ -18,6 +18,26 @@ export interface CollectionResult {
   source: CollectionSource;
 }
 
+export interface AboutHighlightItem {
+  _key: string;
+  label: { en: string; hi: string };
+  value: { en: string; hi: string };
+}
+
+export interface AboutPageContent {
+  eyebrow: { en: string; hi: string };
+  heading: { en: string; hi: string };
+  subtitle: { en: string; hi: string };
+  image: string | null;
+  imageAlt: { en: string; hi: string };
+  highlights: AboutHighlightItem[];
+}
+
+export interface AboutResult {
+  about: AboutPageContent | null;
+  source: CollectionSource;
+}
+
 const ALLOWED_CATEGORIES: ProductCategory[] = ['rings', 'necklaces', 'earrings', 'bangles'];
 const ALLOWED_PURITIES: Array<ProductItem['purity']> = ['24K', '22K', '20K', '18K'];
 const SANITY_TIMEOUT_MS = 8000;
@@ -42,15 +62,45 @@ const COLLECTION_GROQ_QUERY = `*[_type == "product"] | order(coalesce(sortOrder,
   imagePath
 }`;
 
+const ABOUT_GROQ_QUERY = `*[_id == "aboutPage"][0] {
+  eyebrowEn,
+  eyebrowHi,
+  headingEn,
+  headingHi,
+  subtitleEn,
+  subtitleHi,
+  "showroomImageUrl": showroomImage.asset->url,
+  showroomImagePath,
+  imageAltEn,
+  imageAltHi,
+  highlights[]{
+    _key,
+    labelEn,
+    labelHi,
+    valueEn,
+    valueHi
+  }
+}`;
+
 interface CacheEntry {
   key: string;
   products: ProductItem[];
   fetchedAtMs: number;
 }
 
+interface AboutCacheEntry {
+  key: string;
+  about: AboutPageContent | null;
+  fetchedAtMs: number;
+}
+
 let cache: CacheEntry | null = null;
 let lastErrorAtMs = 0;
 let inFlight: Promise<ProductItem[] | null> | null = null;
+
+let aboutCache: AboutCacheEntry | null = null;
+let aboutLastErrorAtMs = 0;
+let aboutInFlight: Promise<AboutPageContent | null | undefined> | null = null;
 
 function hasDotDotSegment(val: string): boolean {
   if (val.includes('..') || /%2e%2e/i.test(val)) return true;
@@ -195,6 +245,57 @@ export function normalizeSanityResponse(result: unknown): ProductItem[] {
   return items;
 }
 
+/**
+ * Validates and normalizes the singleton aboutPage document from Sanity.
+ * Returns null when required heading is missing or document is malformed.
+ */
+export function normalizeAboutPage(raw: unknown): AboutPageContent | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const doc = raw as Record<string, unknown>;
+
+  const headingEn = cleanText(doc.headingEn, 120);
+  const headingHi = cleanText(doc.headingHi, 160);
+  if (!headingEn && !headingHi) return null;
+
+  const eyebrowEn = cleanText(doc.eyebrowEn, 60);
+  const eyebrowHi = cleanText(doc.eyebrowHi, 80);
+  const subtitleEn = cleanText(doc.subtitleEn, 600);
+  const subtitleHi = cleanText(doc.subtitleHi, 800);
+  const imageAltEn = cleanText(doc.imageAltEn, 160);
+  const imageAltHi = cleanText(doc.imageAltHi, 200);
+  const image = sanitizeSanityImageUrl(doc.showroomImageUrl) ?? sanitizeSanityImageUrl(doc.showroomImagePath);
+
+  const highlights: AboutHighlightItem[] = [];
+  if (Array.isArray(doc.highlights)) {
+    for (let i = 0; i < doc.highlights.length && highlights.length < 4; i += 1) {
+      const entry = doc.highlights[i];
+      if (!entry || typeof entry !== 'object') continue;
+      const h = entry as Record<string, unknown>;
+      const labelEn = cleanText(h.labelEn, 40);
+      const labelHi = cleanText(h.labelHi, 60);
+      const valueEn = cleanText(h.valueEn, 60);
+      const valueHi = cleanText(h.valueHi, 80);
+      if ((!labelEn && !labelHi) || (!valueEn && !valueHi)) continue;
+      const rawKey = cleanText(h._key, 48);
+      const key = rawKey && /^[a-zA-Z0-9._-]+$/.test(rawKey) ? rawKey : `highlight-${i}`;
+      highlights.push({
+        _key: key,
+        label: { en: labelEn || labelHi, hi: labelHi || labelEn },
+        value: { en: valueEn || valueHi, hi: valueHi || valueEn },
+      });
+    }
+  }
+
+  return {
+    eyebrow: { en: eyebrowEn || eyebrowHi, hi: eyebrowHi || eyebrowEn },
+    heading: { en: headingEn || headingHi, hi: headingHi || headingEn },
+    subtitle: { en: subtitleEn || subtitleHi, hi: subtitleHi || subtitleEn },
+    image,
+    imageAlt: { en: imageAltEn || imageAltHi, hi: imageAltHi || imageAltEn },
+    highlights,
+  };
+}
+
 async function readJsonWithByteLimit(res: Response, maxBytes: number): Promise<unknown> {
   const contentLength = res.headers.get('content-length');
   if (contentLength) {
@@ -228,9 +329,13 @@ async function readJsonWithByteLimit(res: Response, maxBytes: number): Promise<u
   return JSON.parse(merged.toString('utf8')) as unknown;
 }
 
-async function fetchFromSanity(cfg: SanityConfig): Promise<ProductItem[] | null> {
-  const url = buildSanityQueryUrl(cfg, COLLECTION_GROQ_QUERY);
-  if (!url) return null;
+async function fetchSanityResult(
+  cfg: SanityConfig,
+  query: string,
+  label: string,
+): Promise<{ ok: true; result: unknown } | { ok: false }> {
+  const url = buildSanityQueryUrl(cfg, query);
+  if (!url) return { ok: false };
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), SANITY_TIMEOUT_MS);
@@ -256,18 +361,34 @@ async function fetchFromSanity(cfg: SanityConfig): Promise<ProductItem[] | null>
       result?: unknown;
     } | null;
 
-    if (!payload || !Array.isArray(payload.result)) {
+    if (!payload || !('result' in payload)) {
       throw new Error('Sanity API returned unexpected JSON shape');
     }
 
-    return normalizeSanityResponse(payload.result);
+    return { ok: true, result: payload.result };
   } catch (err) {
     const message = scrubToken(err instanceof Error ? err.message : String(err), cfg.readToken);
-    console.error('[SANITY] Collection fetch failed:', message);
-    return null;
+    console.error(`[SANITY] ${label} fetch failed:`, message);
+    return { ok: false };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+async function fetchFromSanity(cfg: SanityConfig): Promise<ProductItem[] | null> {
+  const response = await fetchSanityResult(cfg, COLLECTION_GROQ_QUERY, 'Collection');
+  if (!response.ok) return null;
+  if (!Array.isArray(response.result)) {
+    console.error('[SANITY] Collection fetch failed: expected array result');
+    return null;
+  }
+  return normalizeSanityResponse(response.result);
+}
+
+async function fetchAboutFromSanity(cfg: SanityConfig): Promise<AboutPageContent | null | undefined> {
+  const response = await fetchSanityResult(cfg, ABOUT_GROQ_QUERY, 'About');
+  if (!response.ok) return undefined;
+  return normalizeAboutPage(response.result);
 }
 
 function filterProducts(
@@ -352,4 +473,51 @@ export async function getCollectionProducts(
     products: filterProducts(CATALOG, category, featuredOnly),
     source: 'static-fallback',
   };
+}
+
+/**
+ * Loads the About / Our Showroom singleton from Sanity CMS (60s TTL cache + stale-if-error).
+ * Returns about: null with source 'static' or 'static-fallback' so the frontend falls back cleanly.
+ */
+export async function getAboutPage(): Promise<AboutResult> {
+  const cfg = config.sanity;
+  if (!cfg.configured) {
+    return { about: null, source: 'static' };
+  }
+
+  const cacheKey = `${cfg.projectId}|${cfg.dataset}|${cfg.apiVersion}|${cfg.useCdn ? 'cdn' : 'api'}`;
+  const now = Date.now();
+
+  if (aboutCache && aboutCache.key === cacheKey && now - aboutCache.fetchedAtMs < cfg.cacheTtlMs) {
+    return {
+      about: aboutCache.about,
+      source: aboutCache.about ? 'sanity' : 'static',
+    };
+  }
+
+  if (now - aboutLastErrorAtMs < ERROR_BACKOFF_MS && !aboutInFlight) {
+    if (aboutCache && aboutCache.key === cacheKey && aboutCache.about) {
+      return { about: aboutCache.about, source: 'sanity' };
+    }
+    return { about: null, source: 'static-fallback' };
+  }
+
+  if (!aboutInFlight) {
+    aboutInFlight = fetchAboutFromSanity(cfg).finally(() => {
+      aboutInFlight = null;
+    });
+  }
+
+  const fresh = await aboutInFlight;
+  if (fresh !== undefined) {
+    aboutCache = { key: cacheKey, about: fresh, fetchedAtMs: Date.now() };
+    return { about: fresh, source: fresh ? 'sanity' : 'static' };
+  }
+
+  aboutLastErrorAtMs = Date.now();
+  if (aboutCache && aboutCache.key === cacheKey && aboutCache.about) {
+    return { about: aboutCache.about, source: 'sanity' };
+  }
+
+  return { about: null, source: 'static-fallback' };
 }

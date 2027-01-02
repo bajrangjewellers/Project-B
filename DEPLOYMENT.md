@@ -52,13 +52,13 @@ This outputs:
 
 ## Step 4: Set Up Sanity CMS (Collection Only)
 
-The jewellery catalog on `/collection` and the featured strip on `/` are powered by **Sanity CMS**. Follow [sanity/README.md](./sanity/README.md) and the standalone Studio repo `https://github.com/kaushik-shivam17/studio-collection`:
+The jewellery catalog on `/collection`, featured strip on `/`, and **About / Our Showroom** (`#our-showroom`, reached via `/about`) are powered by **Sanity CMS**. Follow [sanity/README.md](./sanity/README.md) and the standalone Studio repo `https://github.com/kaushik-shivam17/studio-collection`:
 
-1. Clone and run `studio-collection` on your computer (`npx sanity login`, `npm run schemas:deploy`, optional `npx sanity documents create seed.json`, `npm run deploy`).
-2. Add your real counter inventory (`Jewellery Piece` documents with photos) in Studio and publish them.
-3. Only **after** publishing items in Studio, add `SANITY_PROJECT_ID=t9i5t02s` in Step 5 below.
+1. Clone and run `studio-collection` on your computer (`npx sanity login`, `npm run schemas:deploy`, optional `npx sanity documents create seed.json` and `npx sanity documents create seed-about.json --missing`, `npm run deploy`).
+2. Publish your **About / Our Showroom** document and real counter inventory (`Jewellery Piece` documents with photos) in Studio.
+3. Only **after** publishing items in Studio, add `SANITY_PROJECT_ID=t9i5t02s`, `SANITY_DATASET=production`, and `SANITY_API_VERSION=2025-01-01` in Hostinger hPanel → Environment Variables.
 
-*(Leave `SANITY_PROJECT_ID` blank until your Sanity dataset has published pieces — while blank or unreachable, `/api/products` serves the built-in static catalog in `server/data/catalog.ts`.)*
+*(Leave `SANITY_PROJECT_ID` blank until your Sanity dataset has published content — while blank or unreachable, `/api/products` serves the built-in static catalog in `server/data/catalog.ts` and `/api/about` falls back cleanly to the built-in English/Hindi showroom section.)*
 
 ---
 

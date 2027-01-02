@@ -13,16 +13,18 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { api } from './lib/api';
 import { buildWhatsAppUrl, DEFAULT_SHOP_DETAILS } from './lib/format';
 import { useLanguage } from './lib/i18n';
-import type { ProductItem, RatesSnapshot, ShopInfo } from './types';
+import type { AboutContent, ProductItem, RatesSnapshot, ShopInfo } from './types';
 
 function AnimatedRoutes({
   products,
+  about,
   rates,
   ratesLoading,
   shop,
   onRefreshRates,
 }: {
   products: ProductItem[];
+  about: AboutContent | null;
   rates: RatesSnapshot | null;
   ratesLoading: boolean;
   shop: ShopInfo | null;
@@ -60,6 +62,7 @@ function AnimatedRoutes({
             element={
               <HomePage
                 products={products}
+                about={about}
                 rates={rates}
                 ratesLoading={ratesLoading}
                 shop={shop}
@@ -111,6 +114,7 @@ export function App() {
   const [rates, setRates] = useState<RatesSnapshot | null>(null);
   const [ratesLoading, setRatesLoading] = useState(true);
   const [products, setProducts] = useState<ProductItem[]>([]);
+  const [about, setAbout] = useState<AboutContent | null>(null);
   const [shop, setShop] = useState<ShopInfo | null>(null);
   const [langTransition, setLangTransition] = useState(false);
   const firstLangRef = useRef(true);
@@ -150,11 +154,13 @@ export function App() {
       Promise.all([
         api.getRates().catch(() => null),
         api.getProducts('all').catch(() => ({ products: [] })),
+        api.getAbout().catch(() => ({ about: null })),
         api.getShop().catch(() => null),
-      ]).then(([ratesData, catalogData, shopData]) => {
+      ]).then(([ratesData, catalogData, aboutData, shopData]) => {
         if (!activeRef.current) return;
         if (ratesData) setRates(ratesData);
         setProducts(catalogData.products);
+        setAbout(aboutData.about);
         if (shopData) setShop(shopData);
         setRatesLoading(false);
       });
@@ -197,6 +203,7 @@ export function App() {
         <main id="main-content" className={`flex-1${langTransition ? ' lang-transition' : ''}`}>
           <AnimatedRoutes
             products={products}
+            about={about}
             rates={rates}
             ratesLoading={ratesLoading}
             shop={shop}
